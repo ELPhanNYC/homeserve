@@ -81,14 +81,20 @@ threading.Thread(target=_sample_processes, name="process-sampler", daemon=True).
 
 def _disks():
     disks = []
+
     for part in psutil.disk_partitions(all=False):
-        # skip empty card readers / optical drives, which raise on Windows
+        # Skip optical drives and SquashFS mounts (typically Snap packages)
         if "cdrom" in part.opts or not part.fstype:
             continue
+
+        if part.fstype.lower() == "squashfs":
+            continue
+
         try:
             usage = psutil.disk_usage(part.mountpoint)
         except (PermissionError, OSError):
             continue
+
         disks.append({
             "mount": part.mountpoint,
             "fstype": part.fstype,
@@ -97,6 +103,7 @@ def _disks():
             "free": usage.free,
             "percent": usage.percent,
         })
+
     return disks
 
 def _interfaces():

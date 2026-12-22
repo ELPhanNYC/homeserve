@@ -2,7 +2,7 @@
 
 ---
 
-A collection of tools to be hosted on a local Raspberry Pi.
+A collection of tools to be hosted on a local Raspberry Pi or Desktop.
 
 ## Features
 
@@ -95,6 +95,11 @@ HomeServe/
 4. Install ffmpeg and Deno (see **Requirements** above).
 
 5. (Optional, for cameras) Copy `.env.example` to `.env` and fill in your camera details — see **Cameras** below.
+
+6. To exit the Virtual Environment, use:
+	```Shell
+	deactivate
+	```
 
 ## Running the App
 
