@@ -5,3 +5,4 @@ pillow
 pillow_heif
 python-dotenv
 psutil
+gunicorn
