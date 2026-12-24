@@ -11,11 +11,13 @@ import logging
 from logging.handlers import TimedRotatingFileHandler
 from PIL import UnidentifiedImageError
 from werkzeug.utils import secure_filename
+from markupsafe import escape
 from dotenv import load_dotenv
 import services.audio_converter as convert
 import services.image_formatter as format
 import services.system_metrics as metrics
 import services.log_reader as logs
+import services.file_share as share
 
 # NSSM may start us from a different cwd, so load .env from next to this file
 load_dotenv(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".env"))
@@ -25,7 +27,10 @@ import services.rtsp_config as rtsp
 from services.camera_stream import CameraStream, BOUNDARY
 
 app = Flask(__name__)
-CORS(app)
+# The file share is left out of CORS: with it, any website open in a browser on
+# the LAN could read and write shared files. Its writes use PUT, which browsers
+# won't send cross-site without CORS approval.
+CORS(app, resources={r"/(?!files).*": {}})
 
 # NSSM discards stdout/stderr, so write errors (with tracebacks) to a file
 LOG_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "logs")
@@ -247,6 +252,91 @@ def camera_stream(name):
         mimetype=f"multipart/x-mixed-replace; boundary={BOUNDARY.decode()}",
         headers={"Cache-Control": "no-store"},
     )
+
+@app.errorhandler(share.ShareError)
+def _share_error(e):
+    # same shape as abort() pages, which common.js reads the message from
+    return f"<p>{escape(e.message)}</p>", e.status
+
+@app.route("/files", methods=["GET"])
+def files_page():
+    return render_template("files.html", configured=share.isConfigured())
+
+@app.route("/files/list", methods=["GET"])
+def files_list():
+    args = request.args
+    response = jsonify(share.listFolder(
+        args.get("path", ""),
+        page=args.get("page", 1, type=int),
+        per_page=args.get("per_page", 50, type=int),
+        sort=args.get("sort", "name"),
+        descending=args.get("order") == "desc",
+    ))
+    response.headers["Cache-Control"] = "no-store"
+    return response
+
+@app.route("/files/download", methods=["GET"])
+def files_download():
+    path = share.resolveFile(request.args.get("path", ""))
+    # always an attachment: an uploaded .html must never run as a HomeServe page
+    response = send_file(path, as_attachment=True, download_name=os.path.basename(path))
+    response.headers["X-Content-Type-Options"] = "nosniff"
+    return response
+
+@app.route("/files/upload", methods=["PUT"])
+def files_upload():
+    folder = request.args.get("path", "")
+    name = share.saveUpload(folder, request.args.get("name", ""), request.stream, request.content_length)
+    app.logger.info("file share: %s uploaded %r to %r", request.remote_addr, name, folder)
+    return jsonify({"name": name}), 201
+
+def _json_strings(*keys):
+    data = request.get_json()
+    if not isinstance(data, dict):
+        abort(400, "Expected a JSON object.")
+    return [str(data.get(k) or "") for k in keys]
+
+@app.route("/files/rename", methods=["PUT"])
+def files_rename():
+    path, name = _json_strings("path", "name")
+    name = share.renameItem(path, name)
+    app.logger.info("file share: %s renamed %r to %r", request.remote_addr, path, name)
+    return jsonify({"name": name})
+
+@app.route("/files/trash", methods=["GET"])
+def files_trash_list():
+    response = jsonify(share.listTrash(
+        page=request.args.get("page", 1, type=int),
+        per_page=request.args.get("per_page", 50, type=int),
+    ))
+    response.headers["Cache-Control"] = "no-store"
+    return response
+
+@app.route("/files/trash", methods=["PUT"])
+def files_trash():
+    path, = _json_strings("path")
+    trash_id = share.trashItem(path)
+    app.logger.info("file share: %s trashed %r", request.remote_addr, path)
+    return jsonify({"id": trash_id})
+
+@app.route("/files/restore", methods=["PUT"])
+def files_restore():
+    trash_id, = _json_strings("id")
+    path = share.restoreItem(trash_id)
+    app.logger.info("file share: %s restored %r", request.remote_addr, path)
+    return jsonify({"path": path})
+
+@app.route("/files/move", methods=["PUT"])
+def files_move():
+    path, to = _json_strings("path", "to")
+    share.moveItem(path, to)
+    app.logger.info("file share: %s moved %r to %r", request.remote_addr, path, to)
+    return "", 204
+
+@app.route("/files/folder", methods=["PUT"])
+def files_folder():
+    path, name = _json_strings("path", "name")
+    return jsonify({"name": share.makeFolder(path, name)}), 201
 
 @app.route("/logs", methods=["GET"])
 def logs_page():

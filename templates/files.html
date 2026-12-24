@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Files</title>
+    <link rel="icon" href="{{ url_for('static', filename='assets/homeserve-logo.ico') }}">
+    <link rel="apple-touch-icon" href="{{ url_for('static', filename='assets/homeserve-logo.png') }}">
+    <script src="{{ url_for('static', filename='js/theme.js') }}"></script>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;700;800&display=swap" rel="stylesheet">
+</head>
+<body>
+    <div class="page page-files">
+        <div class="header">
+            <a href="{{ url_for('index') }}" class="back-link">← Back</a>
+            <br>
+            <h1>Files</h1>
+            <p class="subtitle">Shared storage for everyone on this network.</p>
+        </div>
+
+        {% if configured %}
+        <section class="card share" id="share"
+                 data-list="{{ url_for('files_list') }}"
+                 data-download="{{ url_for('files_download') }}"
+                 data-upload="{{ url_for('files_upload') }}"
+                 data-folder="{{ url_for('files_folder') }}"
+                 data-move="{{ url_for('files_move') }}"
+                 data-rename="{{ url_for('files_rename') }}"
+                 data-trash="{{ url_for('files_trash') }}"
+                 data-restore="{{ url_for('files_restore') }}">
+            <div class="drive-bar">
+                <details class="menu" id="new-menu">
+                    <summary class="new-button">+ New</summary>
+                    <div class="menu-items">
+                        <button type="button" id="new-folder">New folder</button>
+                        <button type="button" id="pick-files">Upload files</button>
+                        <button type="button" id="pick-folder">Upload folder</button>
+                    </div>
+                </details>
+                <nav class="crumbs" id="crumbs" aria-label="Breadcrumb"></nav>
+                <select id="sort" aria-label="Sort by">
+                    <option value="name-asc">Name A–Z</option>
+                    <option value="name-desc">Name Z–A</option>
+                    <option value="modified-desc">Newest first</option>
+                    <option value="modified-asc">Oldest first</option>
+                    <option value="size-desc">Largest first</option>
+                    <option value="size-asc">Smallest first</option>
+                </select>
+                <div class="view-toggle" role="group" aria-label="View">
+                    <button type="button" data-view="list" aria-label="List view" title="List view">☰</button>
+                    <button type="button" data-view="grid" aria-label="Grid view" title="Grid view">▦</button>
+                </div>
+                <a class="trash-link" id="trash-link" href="#?view=trash" draggable="false">Trash</a>
+            </div>
+
+            <div class="items" id="items"></div>
+
+            <div class="pager">
+                <p class="dash-status" id="share-status" role="status" aria-live="polite">Loading…</p>
+                <label class="per-page">Per page
+                    <select id="per-page">
+                        <option>25</option>
+                        <option selected>50</option>
+                        <option>100</option>
+                    </select>
+                </label>
+                <span class="card-note" id="page-range"></span>
+                <button type="button" class="secondary-button" id="prev-page" aria-label="Previous page">‹</button>
+                <button type="button" class="secondary-button" id="next-page" aria-label="Next page">›</button>
+            </div>
+
+            <input type="file" id="file-input" hidden multiple>
+            <input type="file" id="folder-input" hidden webkitdirectory>
+        </section>
+
+        <div class="menu-items item-menu" id="item-menu" popover>
+            <button type="button" id="menu-open"></button>
+            <button type="button" id="menu-rename">Rename</button>
+            <button type="button" id="menu-trash">Move to trash</button>
+        </div>
+
+        <dialog class="card" id="name-dialog" aria-labelledby="name-title">
+            <form method="dialog" id="name-form">
+                <p class="section-label" id="name-title"></p>
+                <input type="text" id="name-input" aria-label="Name" autocomplete="off" required>
+                <p class="dash-status error" id="name-error" role="alert"></p>
+                <div class="dialog-actions">
+                    <button type="button" class="secondary-button" id="name-cancel">Cancel</button>
+                    <input type="submit" id="name-submit">
+                </div>
+            </form>
+        </dialog>
+
+        <section class="upload-panel" id="upload-panel" aria-label="Uploads" hidden>
+            <header>
+                <strong id="upload-title" role="status"></strong>
+                <button type="button" id="upload-toggle" aria-label="Collapse uploads" aria-expanded="true">▾</button>
+                <button type="button" id="upload-close" aria-label="Close uploads">✕</button>
+            </header>
+            <ul id="uploads"></ul>
+        </section>
+
+        <div class="toast" id="toast" role="status" hidden>
+            <span id="toast-text"></span>
+            <button type="button" id="toast-undo">Undo</button>
+        </div>
+        {% else %}
+        <div class="card">
+            <p class="subtitle">File sharing isn't set up yet. Add <code>SHARE_DIR=/path/to/folder</code> to <code>.env</code> and restart the app.</p>
+        </div>
+        {% endif %}
+    </div>
+    {% if configured %}
+    <script src="{{ url_for('static', filename='js/common.js') }}" defer></script>
+    <script src="{{ url_for('static', filename='js/files.js') }}" defer></script>
+    {% endif %}
+</body>
+</html>

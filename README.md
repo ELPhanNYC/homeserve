@@ -8,6 +8,7 @@ A collection of tools to be hosted on a local Raspberry Pi or Desktop.
 
 - **Audio Converter** — Convert a single YouTube URL, or bulk-convert a list of URLs from a `.txt` file, to MP3.
 - **Image Formatter** — Upload one or more images and batch-convert them to a chosen format (PNG, JPG, WEBP, BMP, HEIC).
+- **Files** — Store and retrieve files on the server from any device on your network.
 - **Cameras** — Live view of RTSP/RTSPS cameras (e.g. UniFi Protect) in the browser, no plugins or app needed.
 
 ## Requirements
@@ -54,6 +55,7 @@ HomeServe/
 ├── services/
 │   ├── audio_converter.py      # YouTube -> MP3 conversion logic (yt-dlp)
 │   ├── image_formatter.py      # Image format conversion logic
+│   ├── file_share.py           # Shared folder: listing, uploads, path checks
 │   ├── rtsp_config.py          # Builds camera URLs from RTSP_* env vars
 │   └── camera_stream.py        # RTSP -> MJPEG relay (one ffmpeg per camera)
 ├── templates/
@@ -117,6 +119,7 @@ By default this binds to `0.0.0.0:5001`, so it's reachable from other devices on
 | `/` | Home page listing available tools |
 | `/audio-converter` | Convert a single YouTube URL or bulk-upload a `.txt` file of URLs to MP3 |
 | `/format-image` | Upload and batch-convert images to a chosen format |
+| `/files` | Browse, upload and download shared files |
 | `/cameras` | Live grid of configured cameras |
 | `/cameras/<name>/stream` | Raw MJPEG stream for a single camera |
 
@@ -138,6 +141,26 @@ NVMe drives appear on their own. SATA drives need `sudo modprobe drivetemp`, but
 ## Themes
 
 Pick a color theme from the menu at the top right of the home page. It applies to every page and is remembered per browser. Palettes are the `[data-theme="…"]` blocks at the top of `static/css/style.css`.
+
+## Files
+
+The Files page shares one folder on the server with everyone on your network. Drop files or whole folders anywhere on the page to upload them, drag an item onto a folder or breadcrumb to move it, use its ⋮ menu (or right-click) to rename or delete it, and switch between list and grid views.
+
+1. Create the folder, owned by the user that runs the app:
+   ```Shell
+   sudo mkdir -p /srv/share
+   sudo chown "$USER" /srv/share
+   ```
+2. Add `SHARE_DIR=/srv/share` to `.env` and restart the app.
+
+- **No login.** Anyone who can reach the app can read, add, move, rename and delete files. Don't put anything private in the folder, and don't expose port 5001 to the internet.
+- **Nothing gets replaced.** Uploading a name that exists saves a copy such as `photo (1).jpg`, and moves and renames are refused if the name is taken.
+- **Deleting goes to the trash.** Anyone can restore an item for 30 days (`TRASH_DAYS` in `services/file_share.py`); after that it's deleted for good. The page has no way to empty the trash early, so one person can't wipe files permanently. To free the space sooner, run `rm -rf /srv/share/.trash` on the server.
+- Uploads are refused once the disk is down to its last 1 GB. Hidden files (starting with a dot) are neither shown nor reachable.
+- **Under gunicorn, use threads.** The default worker cuts off any transfer longer than 30 seconds:
+  ```Shell
+  gunicorn --worker-class gthread --workers 1 --threads 32 --bind 0.0.0.0:5001 main:app
+  ```
 
 ## Cameras
 
