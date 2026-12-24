@@ -52,9 +52,12 @@ HomeServe/
 ├── main.py                     # Flask app entry point / route definitions
 ├── requirements.txt            # Python dependencies
 ├── .env.example                # Template for camera settings (copy to .env)
+├── deploy/
+│   └── drive-health/           # Root-owned timer that reads drive health (Linux)
 ├── services/
 │   ├── audio_converter.py      # YouTube -> MP3 conversion logic (yt-dlp)
 │   ├── image_formatter.py      # Image format conversion logic
+│   ├── drive_health.py         # Judges the saved drive health data
 │   ├── file_preview.py         # What can be previewed, and HEIC/TIFF conversion
 │   ├── file_share.py           # Shared folder: listing, uploads, path checks
 │   ├── rtsp_config.py          # Builds camera URLs from RTSP_* env vars
@@ -138,6 +141,29 @@ sudo modprobe k10temp     # AMD
 To load it on every boot, add its name to a file in `/etc/modules-load.d/`, e.g. `echo coretemp | sudo tee /etc/modules-load.d/coretemp.conf`. For motherboard sensors that still don't appear, the optional `lm-sensors` package can find their driver (`sudo sensors-detect`).
 
 NVMe drives appear on their own. SATA drives need `sudo modprobe drivetemp`, but regular temperature reads can keep some hard drives from spinning down.
+
+## Drive health
+
+The home page can show each drive's health, temperature, wear and age, from the drive's own SMART data. This needs Linux with systemd. On the server, from the HomeServe folder:
+
+```Shell
+sudo apt install --no-install-recommends smartmontools
+sudo bash deploy/drive-health/install.sh
+```
+
+Reading SMART data needs root, so the app doesn't do it. The installer adds a systemd timer that checks the drives every 30 minutes and saves the results to `/var/lib/homeserve/drive-health.json`, which the app reads. Run the installer again if `deploy/drive-health` changes in an update.
+
+- **Healthy means no known problems.** Drives can still fail without warning, so keep backups.
+- Sleeping drives aren't woken; the card shows their last reading.
+- If checks stop, healthy drives switch to "Unknown" after about an hour and a half.
+- Some USB enclosures don't pass health data on, and virtual disks and SD cards don't have any. Those show as "Unknown".
+- Check now: `sudo systemctl start homeserve-drive-health`. See errors: `journalctl -u homeserve-drive-health`.
+- Remove it:
+  ```Shell
+  sudo systemctl disable --now homeserve-drive-health.timer
+  sudo rm -r /etc/systemd/system/homeserve-drive-health.* /usr/local/lib/homeserve /var/lib/homeserve
+  sudo systemctl daemon-reload
+  ```
 
 ## Themes
 

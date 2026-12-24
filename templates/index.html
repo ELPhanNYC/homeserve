@@ -56,6 +56,20 @@
             <div class="gauge-grid" id="gauges"></div>
 
             <div class="dash-grid">
+                <section class="card dash-card span-all" id="health-card" hidden>
+                    <div class="card-head">
+                        <h3>Drive health</h3>
+                        <span class="card-note" id="health-note"></span>
+                    </div>
+                    <p class="empty" id="health-empty" hidden></p>
+                    <div class="table-scroll" id="health-table">
+                        <table class="data-table health-table">
+                            <thead><tr><th>Drive</th><th>Status</th><th class="num">Temp</th><th class="num">Life used</th><th class="num">Powered on</th></tr></thead>
+                            <tbody id="health-rows"></tbody>
+                        </table>
+                    </div>
+                </section>
+
                 <section class="card dash-card span-2">
                     <div class="card-head">
                         <h3>CPU &amp; memory · last 5 min</h3>

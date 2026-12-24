@@ -1,0 +1,16 @@
+[Unit]
+Description=Read drive health for the HomeServe home page
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3 -I /usr/local/lib/homeserve/drive-health.py
+StateDirectory=homeserve
+TimeoutStartSec=10min
+
+# It runs as root to talk to the drives, and gets nothing beyond that
+CapabilityBoundingSet=CAP_SYS_RAWIO CAP_SYS_ADMIN
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateNetwork=yes

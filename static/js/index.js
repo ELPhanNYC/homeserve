@@ -388,6 +388,65 @@ function renderDisks(m) {
     }).join('');
 }
 
+const HEALTH = {
+    ok: { css: 'ok', label: 'Healthy' },
+    warn: { css: 'warn', label: 'Warning' },
+    crit: { css: 'crit', label: 'Failing' },
+    unknown: { css: 'unknown', label: 'Unknown' },
+};
+const KINDS = { hdd: 'Hard drive', ssd: 'SSD', nvme: 'NVMe SSD' };
+
+function formatAge(t) {
+    const mins = Math.max(0, Math.floor((Date.now() / 1000 - t) / 60));
+    if (mins < 1) return 'just now';
+    if (mins < 60) return `${mins} min ago`;
+    if (mins < 48 * 60) return `${Math.floor(mins / 60)}h ago`;
+    return `${Math.floor(mins / 1440)} days ago`;
+}
+
+function formatHours(hours) {
+    if (hours == null) return '–';
+    const days = hours / 24;
+    if (days < 1) return `${hours}h`;
+    return days < 730 ? `${Math.floor(days)} days` : `${(days / 365).toFixed(1)} years`;
+}
+
+function renderDriveHealth(m) {
+    const health = m.drive_health;
+    $('health-card').hidden = !health;
+    if (!health) return;
+
+    const empty = {
+        missing: 'Not set up yet. In the HomeServe folder on the server, run: sudo bash deploy/drive-health/install.sh',
+        unreadable: "The saved drive health data couldn't be read. Check it on the server with: journalctl -u homeserve-drive-health",
+    }[health.state] || (health.drives.length ? '' : 'No drives found.');
+    $('health-empty').textContent = empty;
+    $('health-empty').hidden = !empty;
+    $('health-table').hidden = Boolean(empty);
+
+    const stale = health.state === 'stale';
+    $('health-note').textContent = health.checked == null ? ''
+        : `Checked ${formatAge(health.checked)}${stale ? ' · checks have stopped' : ''}`;
+    $('health-note').classList.toggle('stale', stale);
+
+    $('health-rows').innerHTML = health.drives.map((d) => {
+        const s = HEALTH[d.status];
+        const notes = [...d.notes];
+        if (d.asleep && d.checked != null) notes.push(`Asleep · last read ${formatAge(d.checked)}`);
+        const advice = d.problems.length ? ['Make sure this drive is backed up'] : [];
+        return `<tr>
+            <td class="name"><strong>${esc(d.model)}</strong>
+                <div class="muted">${esc(`${d.name} · ${d.usb ? 'USB ' : ''}${KINDS[d.kind]} · ${formatBytes(d.size)}`)}</div></td>
+            <td class="health-status"><span class="badge ${s.css}">${s.label}</span>
+                ${d.problems.map((p) => `<div>${esc(p)}</div>`).join('')}
+                ${[...advice, ...notes].map((n) => `<div class="muted">${esc(n)}</div>`).join('')}</td>
+            <td class="num" data-label="Temp">${d.temperature == null ? '–' : deg(d.temperature)}</td>
+            <td class="num" data-label="Life used">${d.life_used == null ? '–' : pct(d.life_used)}</td>
+            <td class="num" data-label="Powered on">${formatHours(d.hours)}</td>
+        </tr>`;
+    }).join('');
+}
+
 function renderNetwork(m) {
     // counters are cumulative, so throughput is the delta since the last poll
     if (lastNet) {
@@ -442,6 +501,7 @@ function redraw(m) {
     renderCores(m);
     renderProcesses(m);
     renderDisks(m);
+    renderDriveHealth(m);
 }
 
 function render(m) {

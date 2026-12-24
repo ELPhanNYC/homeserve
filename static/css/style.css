@@ -643,6 +643,10 @@ input[type="submit"]:disabled {
 .badge.crit::before { content: "\25CF  "; }
 .badge.warn { color: var(--warn-text); }
 .badge.crit { color: var(--crit-text); }
+.badge.ok::before { content: "\2713  "; }
+.badge.unknown::before { content: "?  "; }
+.badge.ok { color: var(--text); }
+.badge.unknown { color: var(--text-muted); }
 
 .dash-grid {
     display: grid;
@@ -658,6 +662,47 @@ input[type="submit"]:disabled {
 
 .dash-card.span-2 {
     grid-column: span 2;
+}
+
+.dash-card.span-all {
+    grid-column: 1 / -1;
+}
+
+.data-table.health-table td {
+    vertical-align: top;
+}
+
+.data-table.health-table :is(td.name, .health-status) {
+    white-space: normal;
+}
+
+.health-status > div {
+    margin-top: 4px;
+}
+
+/* phones: one block per drive, with the numbers side by side underneath */
+@media (max-width: 620px) {
+    .data-table.health-table thead { display: none; }
+    .data-table.health-table tr {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        padding: 10px 0;
+        border-bottom: 1px solid var(--border);
+    }
+    .data-table.health-table tr:last-child { border-bottom: 0; }
+    .data-table.health-table td { border: 0; padding: 4px 0; }
+    .data-table.health-table :is(td.name, .health-status) { grid-column: 1 / -1; max-width: none; }
+    .data-table.health-table td.num { text-align: left; }
+    .data-table.health-table td[data-label]::before {
+        content: attr(data-label);
+        display: block;
+        color: var(--text-muted);
+        font-size: 0.75rem;
+    }
+}
+
+.card-note.stale {
+    color: var(--warn-text);
 }
 
 @media (max-width: 900px) {
