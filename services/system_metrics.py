@@ -26,6 +26,8 @@ _CPU_CHIPS = ("coretemp", "k10temp", "zenpower", "x86_pkg_temp", "cpu_thermal",
 _DEFAULT_HIGH = 80.0
 _DEFAULT_CRITICAL = 95.0
 
+_HIDDEN_MOUNTS = {"/boot/efi", "/efi"}
+
 _lock = threading.Lock()
 _history = deque(maxlen=_HISTORY_SECS // _SAMPLE_SECS)
 _snapshot = {"per_core": [], "times": {}}
@@ -156,6 +158,10 @@ def _disks():
             continue
 
         if part.fstype.lower() == "squashfs":
+            continue
+
+        # The EFI system partition is tiny and only holds the bootloader
+        if part.mountpoint in _HIDDEN_MOUNTS:
             continue
 
         try:
