@@ -1439,6 +1439,119 @@ input[type="submit"]:disabled {
     width: auto;
 }
 
+/* no page scrollbar behind the viewer */
+html:has(.viewer[open]) {
+    overflow: hidden;
+}
+
+.viewer {
+    width: 100%;
+    max-width: none;
+    height: 100dvh;
+    max-height: none;
+    margin: 0;
+    padding: 0;
+    border: none;
+    background: color-mix(in srgb, var(--bg) 94%, transparent);
+    color: var(--text);
+}
+
+.viewer[open] {
+    display: flex;
+    flex-direction: column;
+}
+
+.viewer header {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 10px 16px;
+    background: var(--panel);
+}
+
+.viewer header .item-name {
+    flex: 1;
+}
+
+.viewer header .secondary-button {
+    padding: 7px 14px;
+    font-size: 0.85rem;
+    text-decoration: none;
+}
+
+.viewer-body {
+    display: flex;
+    flex: 1;
+    align-items: center;
+    justify-content: center;
+    min-height: 0;
+    padding: 16px 64px;
+}
+
+.viewer-body :is(img, video) {
+    max-width: 100%;
+    max-height: 100%;
+    border-radius: 6px;
+}
+
+.viewer-body audio {
+    width: min(520px, 100%);
+}
+
+.viewer-body iframe {
+    width: 100%;
+    height: 100%;
+    border: none;
+    border-radius: 6px;
+    background: #fff;
+}
+
+.viewer-body pre {
+    width: min(1000px, 100%);
+    height: 100%;
+    margin: 0;
+    padding: 16px;
+    overflow: auto;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    background: var(--panel);
+    font-family: ui-monospace, Consolas, monospace;
+    font-size: 0.85rem;
+    overflow-wrap: anywhere;
+    white-space: pre-wrap;
+}
+
+.viewer-empty {
+    color: var(--text-muted);
+    text-align: center;
+}
+
+.viewer-empty .item-icon {
+    width: 72px;
+    height: 72px;
+}
+
+.viewer-nav {
+    position: absolute;
+    top: 50%;
+    width: 44px;
+    height: 44px;
+    border: 1px solid var(--border);
+    border-radius: 50%;
+    background: var(--panel);
+    color: var(--text);
+    font-size: 1.4rem;
+    line-height: 1;
+    cursor: pointer;
+}
+
+.viewer-nav:disabled {
+    display: none;
+}
+
+.viewer-nav.prev { left: 10px; }
+.viewer-nav.next { right: 10px; }
+
 .upload-panel,
 .toast {
     position: fixed;
@@ -1537,6 +1650,11 @@ input[type="submit"]:disabled {
     .file-table:not(.trash-table) th:nth-child(2) { width: 80px; }
     .trash-table :is(th, td):nth-child(2) { display: none; }
     .trash-link { order: 6; }
+    /* arrows sit under the file instead of beside it */
+    .viewer-body { padding: 10px 10px 72px; }
+    .viewer-nav { top: auto; bottom: 14px; }
+    .viewer-nav.prev { left: calc(50% - 56px); }
+    .viewer-nav.next { right: calc(50% - 56px); }
     .file-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     /* clear of the upload panel, which is nearly full width here */
     .toast { bottom: auto; top: 16px; }

@@ -53,6 +53,8 @@ const parentOf = (path) => path.split('/').slice(0, -1).join('/');
 const nameOf = (path) => path.split('/').pop();
 const query = (params) => new URLSearchParams(params).toString();
 
+const downloadUrl = (path) => `${urls.download}?${query({ path })}`;
+
 const putJson = (url, body) => fetch(url, {
     method: 'PUT',
     headers: { 'Content-Type': 'application/json' },
@@ -126,7 +128,7 @@ function setUpItem(node, target, entry) {
 function itemLink(target, entry) {
     const props = entry.is_dir
         ? { href: hashFor(target) }
-        : { href: `${urls.download}?${query({ path: target })}`, download: entry.name };
+        : { href: downloadUrl(target), download: entry.name };
     // the row or tile is what gets dragged, not the link inside it
     return el('a', { ...props, title: entry.name, draggable: false },
         icon(entry), el('span', { className: 'item-name', textContent: entry.name }));
@@ -255,8 +257,122 @@ document.querySelectorAll('[data-view]').forEach((b) => b.addEventListener('clic
 
 // the whole row or tile is clickable, not just the name
 $('items').addEventListener('click', (e) => {
-    if (!e.target.closest('a, button')) e.target.closest('.item')?.querySelector('a').click();
+    const link = e.target.closest('a');
+    const item = e.target.closest('.item');
+    if (!item || e.target.closest('button')) return;
+    if (!link) item.querySelector('a').click();
+    else if (item.dataset.folder === undefined && !e.ctrlKey && !e.metaKey && !e.shiftKey) {
+        // links still point at the download, for "Save link as" and the like
+        e.preventDefault();
+        openViewer(item.dataset.path);
+    }
 });
+
+// ---------- viewer ----------
+
+const viewer = $('viewer');
+let viewing = { path: '', files: [], index: 0 };
+
+function noPreview(message) {
+    $('viewer-body').replaceChildren(el('div', { className: 'viewer-empty' },
+        icon(viewing.files[viewing.index]), el('p', { textContent: message })));
+}
+
+async function showText(url, isCurrent) {
+    const box = el('pre', { textContent: 'Loading…', tabIndex: 0 });
+    $('viewer-body').replaceChildren(box);
+    try {
+        const res = await fetch(url);
+        if (!res.ok) throw new Error(await errorMessage(res));
+        const text = await res.text();
+        if (!isCurrent()) return;
+        box.textContent = text;
+        if (res.headers.get('X-Truncated')) {
+            box.append(el('p', { className: 'muted', textContent: 'Only the start is shown. Download the file to see the rest.' }));
+        }
+    } catch (err) {
+        if (isCurrent()) noPreview(err.message);
+    }
+}
+
+function showFile(index) {
+    viewing.index = index;
+    const entry = viewing.files[index];
+    const path = join(viewing.path, entry.name);
+    // the date makes a replaced file a new address, not a cached old one
+    const url = `${urls.preview}?${query({ path, v: entry.modified })}`;
+    const isCurrent = () => viewer.open && viewing.files[viewing.index] === entry;
+    const failed = (message) => () => { if (isCurrent()) noPreview(message); };
+
+    $('viewer-name').textContent = entry.name;
+    $('viewer-note').textContent = formatBytes(entry.size);
+    $('viewer-download').href = downloadUrl(path);
+    $('viewer-download').download = entry.name;
+    $('viewer-prev').disabled = index === 0;
+    $('viewer-next').disabled = index === viewing.files.length - 1;
+    stopMedia();
+
+    if (entry.preview === 'image') {
+        $('viewer-body').replaceChildren(el('img', { src: url, alt: entry.name,
+            onerror: failed('This image couldn\'t be shown.') }));
+    } else if (entry.preview === 'video' || entry.preview === 'audio') {
+        $('viewer-body').replaceChildren(el(entry.preview, { src: url, controls: true, autoplay: true,
+            playsInline: true, onerror: failed('Your browser can\'t play this file. Download it to open it in another app.') }));
+    } else if (entry.preview === 'pdf' && navigator.pdfViewerEnabled !== false) {
+        $('viewer-body').replaceChildren(el('iframe', { src: url, title: entry.name }));
+    } else if (entry.preview === 'text') {
+        showText(url, isCurrent);
+    } else {
+        noPreview(entry.preview === 'pdf' ? 'This browser can\'t show PDFs here. Download it to open it.'
+            : 'No preview for this type of file.');
+    }
+}
+
+// a removed <video> keeps playing and downloading unless it's told to stop
+function stopMedia() {
+    $('viewer-body').querySelectorAll('video, audio').forEach((m) => {
+        m.onerror = null;
+        m.pause();
+        m.removeAttribute('src');
+        m.load();
+    });
+}
+
+function openViewer(path) {
+    // a copy, since the list can refresh while the viewer is open
+    const files = lastData.entries.filter((e) => !e.is_dir);
+    viewing = { path: lastData.path, files, index: 0 };
+    // an extra history step, so Back on a phone closes the viewer
+    history.pushState({ viewer: true }, '');
+    viewer.showModal();
+    showFile(files.findIndex((f) => join(lastData.path, f.name) === path));
+}
+
+function step(by) {
+    const next = viewing.index + by;
+    if (next >= 0 && next < viewing.files.length) showFile(next);
+}
+
+$('viewer-prev').addEventListener('click', () => step(-1));
+$('viewer-next').addEventListener('click', () => step(1));
+$('viewer-close').addEventListener('click', () => viewer.close());
+// clicking the empty space around the file closes it
+$('viewer-body').addEventListener('click', (e) => { if (e.target === $('viewer-body')) viewer.close(); });
+
+viewer.addEventListener('keydown', (e) => {
+    // arrows already seek in media and scroll in text
+    if (e.target.closest('video, audio, pre')) return;
+    if (e.key === 'ArrowLeft') step(-1);
+    if (e.key === 'ArrowRight') step(1);
+});
+
+viewer.addEventListener('close', () => {
+    stopMedia();
+    $('viewer-body').replaceChildren();
+    if (history.state?.viewer) history.back();
+});
+
+window.addEventListener('popstate', () => { if (viewer.open && !history.state?.viewer) viewer.close(); });
 
 // ---------- toast ----------
 
@@ -602,7 +718,8 @@ let menuItem = null;
 
 function openItemMenu(item, x, y) {
     menuItem = { path: item.dataset.path, isFolder: item.dataset.folder !== undefined, link: item.querySelector('a') };
-    $('menu-open').textContent = menuItem.isFolder ? 'Open' : 'Download';
+    $('menu-open').textContent = menuItem.isFolder ? 'Open' : 'Preview';
+    $('menu-download').hidden = menuItem.isFolder;
     itemMenu.hidePopover();
     itemMenu.showPopover();
     const { width, height } = itemMenu.getBoundingClientRect();
@@ -629,6 +746,9 @@ window.addEventListener('scroll', () => itemMenu.hidePopover(), { passive: true 
 itemMenu.addEventListener('click', () => itemMenu.hidePopover());
 
 $('menu-open').addEventListener('click', () => menuItem.link.click());
+$('menu-download').addEventListener('click', () => {
+    el('a', { href: downloadUrl(menuItem.path), download: nameOf(menuItem.path) }).click();
+});
 $('menu-trash').addEventListener('click', () => trash(menuItem.path));
 $('menu-rename').addEventListener('click', () => {
     const { path, isFolder } = menuItem;

@@ -18,6 +18,7 @@ import services.image_formatter as format
 import services.system_metrics as metrics
 import services.log_reader as logs
 import services.file_share as share
+import services.file_preview as preview
 
 # NSSM may start us from a different cwd, so load .env from next to this file
 load_dotenv(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".env"))
@@ -265,13 +266,16 @@ def files_page():
 @app.route("/files/list", methods=["GET"])
 def files_list():
     args = request.args
-    response = jsonify(share.listFolder(
+    listing = share.listFolder(
         args.get("path", ""),
         page=args.get("page", 1, type=int),
         per_page=args.get("per_page", 50, type=int),
         sort=args.get("sort", "name"),
         descending=args.get("order") == "desc",
-    ))
+    )
+    for entry in listing["entries"]:
+        entry["preview"] = None if entry["is_dir"] else preview.previewKind(entry["name"])
+    response = jsonify(listing)
     response.headers["Cache-Control"] = "no-store"
     return response
 
@@ -281,6 +285,36 @@ def files_download():
     # always an attachment: an uploaded .html must never run as a HomeServe page
     response = send_file(path, as_attachment=True, download_name=os.path.basename(path))
     response.headers["X-Content-Type-Options"] = "nosniff"
+    return response
+
+@app.route("/files/preview", methods=["GET"])
+def files_preview():
+    path = share.resolveFile(request.args.get("path", ""))
+    kind = preview.previewKind(path)
+    mimetype = preview.inlineType(path)
+    if mimetype:
+        # answers Range requests, which is what makes video seeking work
+        response = send_file(path, mimetype=mimetype)
+    elif kind == "text":
+        text, truncated = preview.readText(path)
+        response = Response(text, mimetype="text/plain")
+        if truncated:
+            response.headers["X-Truncated"] = "1"
+    elif kind == "image":
+        response = Response(preview.convertImage(path), mimetype="image/jpeg")
+    else:
+        abort(415, "That type of file can't be previewed.")
+
+    response.headers["Cache-Control"] = "no-cache"
+    # the type above is final: never let the browser guess something runnable
+    response.headers["X-Content-Type-Options"] = "nosniff"
+    # and keep other websites from embedding shared files
+    response.headers["Cross-Origin-Resource-Policy"] = "same-origin"
+    policy = "frame-ancestors 'self'"
+    if kind != "pdf":  # sandboxing breaks the browser's PDF viewer
+        # an SVG opened on its own can hold scripts; this stops them
+        policy += "; sandbox; default-src 'none'; style-src 'unsafe-inline'; img-src data:; media-src 'self'"
+    response.headers["Content-Security-Policy"] = policy
     return response
 
 @app.route("/files/upload", methods=["PUT"])

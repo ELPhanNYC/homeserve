@@ -25,6 +25,7 @@
         <section class="card share" id="share"
                  data-list="{{ url_for('files_list') }}"
                  data-download="{{ url_for('files_download') }}"
+                 data-preview="{{ url_for('files_preview') }}"
                  data-upload="{{ url_for('files_upload') }}"
                  data-folder="{{ url_for('files_folder') }}"
                  data-move="{{ url_for('files_move') }}"
@@ -78,6 +79,7 @@
 
         <div class="menu-items item-menu" id="item-menu" popover>
             <button type="button" id="menu-open"></button>
+            <button type="button" id="menu-download">Download</button>
             <button type="button" id="menu-rename">Rename</button>
             <button type="button" id="menu-trash">Move to trash</button>
         </div>
@@ -92,6 +94,18 @@
                     <input type="submit" id="name-submit">
                 </div>
             </form>
+        </dialog>
+
+        <dialog class="viewer" id="viewer" aria-labelledby="viewer-name">
+            <header>
+                <strong class="item-name" id="viewer-name"></strong>
+                <span class="card-note" id="viewer-note"></span>
+                <a class="secondary-button" id="viewer-download">Download</a>
+                <button type="button" class="more" id="viewer-close" aria-label="Close preview">✕</button>
+            </header>
+            <div class="viewer-body" id="viewer-body"></div>
+            <button type="button" class="viewer-nav prev" id="viewer-prev" aria-label="Previous file">‹</button>
+            <button type="button" class="viewer-nav next" id="viewer-next" aria-label="Next file">›</button>
         </dialog>
 
         <section class="upload-panel" id="upload-panel" aria-label="Uploads" hidden>
