@@ -1271,6 +1271,9 @@ input[type="submit"]:disabled {
 }
 
 .file-grid .more {
+    /* its own background, to stay readable on top of a photo */
+    background: color-mix(in srgb, var(--panel) 80%, transparent);
+    color: var(--text);
     position: absolute;
     top: 4px;
     right: 4px;
@@ -1368,20 +1371,34 @@ input[type="submit"]:disabled {
 }
 
 .file-grid .item a {
-    display: grid;
-    justify-items: center;
-    gap: 8px;
-    padding: 20px 12px 12px;
+    display: block;
     text-align: center;
 }
 
+/* the same height for photos and icons, so rows line up */
+.tile-picture {
+    display: grid;
+    place-items: center;
+    height: 130px;
+    overflow: hidden;
+    border-radius: 9px 9px 0 0;
+    background: var(--chart-track);
+}
+
+.tile-picture img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+
 .file-grid .item-icon {
-    width: 48px;
-    height: 48px;
+    width: 52px;
+    height: 52px;
 }
 
 .file-grid .item-name {
-    max-width: 100%;
+    display: block;
+    padding: 9px 12px;
     font-size: 0.9rem;
 }
 

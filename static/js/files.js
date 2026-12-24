@@ -125,13 +125,25 @@ function setUpItem(node, target, entry) {
     return node;
 }
 
-function itemLink(target, entry) {
+// the icon, or for photos a small picture that falls back to the icon
+function picture(target, entry) {
+    if (entry.preview !== 'image') return icon(entry);
+    // SVGs are drawn by the browser, and are small enough to use as they are
+    const url = /\.svg$/i.test(entry.name) ? urls.preview : urls.thumbnail;
+    const img = el('img', { loading: 'lazy', decoding: 'async', alt: '', draggable: false });
+    img.onerror = () => img.replaceWith(icon(entry));
+    // after loading="lazy", or the browser fetches it straight away
+    img.src = `${url}?${query({ path: target, v: entry.modified })}`;
+    return img;
+}
+
+function itemLink(target, entry, visual = icon(entry)) {
     const props = entry.is_dir
         ? { href: hashFor(target) }
         : { href: downloadUrl(target), download: entry.name };
     // the row or tile is what gets dragged, not the link inside it
     return el('a', { ...props, title: entry.name, draggable: false },
-        icon(entry), el('span', { className: 'item-name', textContent: entry.name }));
+        visual, el('span', { className: 'item-name', textContent: entry.name }));
 }
 
 const moreButton = (entry) =>
@@ -179,7 +191,8 @@ function listView(path, entries) {
 function gridView(path, entries) {
     return el('div', { className: 'file-grid' }, ...entries.map((entry) => {
         const target = join(path, entry.name);
-        return setUpItem(el('div', {}, itemLink(target, entry), moreButton(entry)), target, entry);
+        const visual = el('div', { className: 'tile-picture' }, picture(target, entry));
+        return setUpItem(el('div', {}, itemLink(target, entry, visual), moreButton(entry)), target, entry);
     }));
 }
 

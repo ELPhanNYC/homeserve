@@ -2,8 +2,9 @@ import codecs
 import io
 import os
 import threading
-from PIL import Image, ImageOps
-import services.image_formatter  # noqa: F401 -- registers the HEIC decoder
+from collections import OrderedDict
+from PIL import Image, ImageOps, features
+import services.image_formatter as images  # also registers the HEIC decoder
 from services.file_share import ShareError
 
 # Only these types are ever sent for display. Anything else (.html above all)
@@ -22,7 +23,10 @@ _INLINE = {
     "pdf": {"pdf": "application/pdf"},
 }
 # browsers mostly can't show these, so they're converted to JPEG on the way out
-_CONVERTED = {"heic": "HEIF", "heif": "HEIF", "tif": "TIFF", "tiff": "TIFF"}
+_CONVERTED = {"heic", "heif", "tif", "tiff"}
+_PIL_FORMATS = ["JPEG", "PNG", "GIF", "WEBP", "BMP", "HEIF", "TIFF"]
+if features.check("avif"):  # needs a recent Pillow
+    _PIL_FORMATS.append("AVIF")
 _TEXT = set("""
     txt md log csv tsv json xml yaml yml toml ini conf cfg env srt vtt sql
     html htm css js ts jsx tsx py rb go rs c h cpp hpp cs java kt php sh bat ps1
@@ -34,10 +38,18 @@ _KINDS.update({ext: "text" for ext in _TEXT})
 
 MAX_TEXT_BYTES = 512 * 1024
 _MAX_IMAGE_SIDE = 2560
-_MAX_CONVERT_BYTES = 100 * 1024 * 1024
+_MAX_IMAGE_BYTES = 100 * 1024 * 1024
+_MAX_PIXELS = 64_000_000  # about 200 MB of memory while decoding
 # decoding a photo takes real CPU and memory; paging quickly through an album
 # shouldn't be able to swamp the server
 _convert_slots = threading.Semaphore(2)
+# separate, so opening one photo doesn't queue behind a page of thumbnails
+_thumb_slots = threading.Semaphore(2)
+
+_THUMB_SIDE = 400
+_MAX_THUMBS = 1500  # roughly 30 MB
+_thumbs = OrderedDict()
+_thumbs_lock = threading.Lock()
 
 
 def _ext(name):
@@ -68,19 +80,46 @@ def readText(path):
     return decoder.decode(data, final=not truncated), truncated
 
 
+def _render(path, side, quality):
+    """JPEG bytes of an image, scaled down to fit a side x side square."""
+    if os.path.getsize(path) > _MAX_IMAGE_BYTES:
+        raise ShareError(415, "That image is too large to preview.")
+    try:
+        # naming the formats keeps Pillow from trying its other decoders on
+        # whatever somebody uploaded with an image extension
+        with Image.open(path, formats=_PIL_FORMATS) as im:
+            # JPEGs can be decoded at reduced size; the rest need full memory
+            if im.format not in ("JPEG", "MPO") and im.width * im.height > _MAX_PIXELS:
+                raise ShareError(415, "That image is too large to preview.")
+            im.thumbnail((side, side))
+            im = images._normalize_mode(ImageOps.exif_transpose(im), "JPEG")
+            buf = io.BytesIO()
+            im.save(buf, "JPEG", quality=quality)
+            return buf.getvalue()
+    except (OSError, ValueError, SyntaxError, Image.DecompressionBombError):
+        raise ShareError(415, "That image couldn't be read.")
+
+
 def convertImage(path):
     """JPEG bytes for an image format browsers can't display."""
-    if os.path.getsize(path) > _MAX_CONVERT_BYTES:
-        raise ShareError(415, "That image is too large to preview.")
     with _convert_slots:
-        try:
-            # naming the format keeps Pillow from trying its other decoders on
-            # whatever somebody uploaded with this extension
-            with Image.open(path, formats=[_CONVERTED[_ext(path)]]) as im:
-                im.thumbnail((_MAX_IMAGE_SIDE, _MAX_IMAGE_SIDE))
-                im = ImageOps.exif_transpose(im).convert("RGB")
-                buf = io.BytesIO()
-                im.save(buf, "JPEG", quality=85)
-                return buf.getvalue()
-        except (OSError, ValueError, SyntaxError, Image.DecompressionBombError):
-            raise ShareError(415, "That image couldn't be read.")
+        return _render(path, _MAX_IMAGE_SIDE, 85)
+
+
+def thumbnail(path):
+    """Small JPEG of any supported photo, remembered until the file changes."""
+    if previewKind(path) != "image":
+        raise ShareError(415, "That type of file has no thumbnail.")
+    st = os.stat(path)
+    key = (path, st.st_mtime_ns, st.st_size)
+    with _thumbs_lock:
+        if key in _thumbs:
+            _thumbs.move_to_end(key)
+            return _thumbs[key]
+    with _thumb_slots:
+        data = _render(path, _THUMB_SIDE, 78)
+    with _thumbs_lock:
+        _thumbs[key] = data
+        while len(_thumbs) > _MAX_THUMBS:
+            _thumbs.popitem(last=False)
+    return data

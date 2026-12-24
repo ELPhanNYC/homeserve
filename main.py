@@ -317,6 +317,17 @@ def files_preview():
     response.headers["Content-Security-Policy"] = policy
     return response
 
+@app.route("/files/thumbnail", methods=["GET"])
+def files_thumbnail():
+    path = share.resolveFile(request.args.get("path", ""))
+    response = Response(preview.thumbnail(path), mimetype="image/jpeg")
+    # the page adds the file's date as v, so a changed photo gets a new address
+    response.headers["Cache-Control"] = (
+        "private, max-age=2592000, immutable" if "v" in request.args else "no-cache")
+    response.headers["X-Content-Type-Options"] = "nosniff"
+    response.headers["Cross-Origin-Resource-Policy"] = "same-origin"
+    return response
+
 @app.route("/files/upload", methods=["PUT"])
 def files_upload():
     folder = request.args.get("path", "")

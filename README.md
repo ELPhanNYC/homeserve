@@ -154,7 +154,7 @@ The Files page shares one folder on the server with everyone on your network. Dr
    ```
 2. Add `SHARE_DIR=/srv/share` to `.env` and restart the app.
 
-- **Previews.** Click a file to view it: photos (including iPhone HEIC), video, audio, PDFs and text. Whether a video plays depends on the browser; there's no conversion on the server.
+- **Previews.** Click a file to view it: photos (including iPhone HEIC), video, audio, PDFs and text. The grid view shows photo thumbnails. Whether a video plays depends on the browser; there's no conversion on the server.
 - **No login.** Anyone who can reach the app can read, add, move, rename and delete files. Don't put anything private in the folder, and don't expose port 5001 to the internet.
 - **Nothing gets replaced.** Uploading a name that exists saves a copy such as `photo (1).jpg`, and moves and renames are refused if the name is taken.
 - **Deleting goes to the trash.** Anyone can restore an item for 30 days (`TRASH_DAYS` in `services/file_share.py`); after that it's deleted for good. The page has no way to empty the trash early, so one person can't wipe files permanently. To free the space sooner, run `rm -rf /srv/share/.trash` on the server.
