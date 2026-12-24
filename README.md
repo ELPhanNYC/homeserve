@@ -66,6 +66,7 @@ HomeServe/
 │   │   └── style.css           # Shared stylesheet
 │   └── js/
 │       ├── index.js
+│       ├── theme.js            # Applies the saved color theme
 │       ├── audio-converter.js
 │       ├── format-image.js
 │       └── cameras.js          # Stream reconnect / fullscreen / tab-hidden handling
@@ -118,6 +119,25 @@ By default this binds to `0.0.0.0:5001`, so it's reachable from other devices on
 | `/format-image` | Upload and batch-convert images to a chosen format |
 | `/cameras` | Live grid of configured cameras |
 | `/cameras/<name>/stream` | Raw MJPEG stream for a single camera |
+
+## Temperatures
+
+The home page shows CPU temperature and every other sensor the machine reports. Readings come from the Linux kernel (`/sys/class/hwmon`) through psutil, so they need Linux; Windows and macOS show "No sensors found".
+
+Nothing extra needs installing: Ubuntu normally loads the CPU sensor driver at boot. If the CPU is missing, load the driver by hand and refresh the page:
+
+```Shell
+sudo modprobe coretemp    # Intel
+sudo modprobe k10temp     # AMD
+```
+
+To load it on every boot, add its name to a file in `/etc/modules-load.d/`, e.g. `echo coretemp | sudo tee /etc/modules-load.d/coretemp.conf`. For motherboard sensors that still don't appear, the optional `lm-sensors` package can find their driver (`sudo sensors-detect`).
+
+NVMe drives appear on their own. SATA drives need `sudo modprobe drivetemp`, but regular temperature reads can keep some hard drives from spinning down.
+
+## Themes
+
+Pick a color theme from the menu at the top right of the home page. It applies to every page and is remembered per browser. Palettes are the `[data-theme="…"]` blocks at the top of `static/css/style.css`.
 
 ## Cameras
 

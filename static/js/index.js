@@ -3,16 +3,18 @@
 const POLL_MS = 5000;
 const SVG_NS = 'http://www.w3.org/2000/svg';
 
-// One hue per entity, validated for colorblind separation on the dark card
-// surface. Status colors are reserved for thresholds and always get a label.
-const COLORS = {
-    cpu: '#8b5cf6',
-    mem: '#0891b2',
-    disk: '#db2777',
-    track: 'rgba(255, 255, 255, 0.08)',
-    warn: '#f59e0b',
-    crit: '#ef4444',
-};
+// One hue per entity, defined per theme in style.css. Status colors are
+// reserved for thresholds and always get a label.
+const COLORS = {};
+
+function loadColors() {
+    const css = getComputedStyle(document.documentElement);
+    for (const key of ['cpu', 'mem', 'disk', 'track', 'warn', 'crit']) {
+        COLORS[key] = css.getPropertyValue(`--chart-${key}`).trim();
+    }
+}
+
+loadColors();
 
 const dash = document.querySelector('.dashboard');
 const tooltip = document.getElementById('tooltip');
@@ -38,6 +40,7 @@ function formatBytes(bytes) {
 
 const formatRate = (bps) => (bps == null ? '–' : `${formatBytes(bps)}/s`);
 const pct = (n) => `${n.toFixed(0)}%`;
+const deg = (n) => `${n.toFixed(0)}°C`;
 
 function formatUptime(secs) {
     const d = Math.floor(secs / 86400);
@@ -58,6 +61,15 @@ function level(percent) {
     if (percent >= 75) return { key: 'warn', label: 'High' };
     return null;
 }
+
+// each sensor carries its own limits: 70° is fine for a CPU, not for a drive
+function tempLevel(s) {
+    if (s.current >= s.critical) return { key: 'crit', label: 'Critical' };
+    if (s.current >= s.high) return { key: 'warn', label: 'Hot' };
+    return null;
+}
+
+const sensorName = (s) => (s.label ? `${s.chip} · ${s.label}` : s.chip);
 
 // ---------- tooltip (any element with data-tip) ----------
 
@@ -105,14 +117,14 @@ function donut(segments, { size = 120, stroke = 12, gap = 0 } = {}) {
         ${arcs}</svg>`;
 }
 
-function gaugeCard({ label, percent, detail, color }) {
-    const lv = level(percent);
+function gaugeCard({ label, percent, detail, color, lv = level(percent),
+    text = pct(percent), tipText = `${percent.toFixed(1)}%` }) {
     const fill = lv ? COLORS[lv.key] : color;
-    const tip = `${label}: ${percent.toFixed(1)}%\n${detail}`;
+    const tip = `${label}: ${tipText}\n${detail}`;
     return `<div class="card gauge" data-tip="${esc(tip)}">
         <div class="gauge-ring">
             ${donut([{ value: percent, color: fill }])}
-            <div class="gauge-value">${pct(percent)}</div>
+            <div class="gauge-value">${text}</div>
         </div>
         <div class="gauge-label">
             <span class="swatch" style="background:${color}"></span>${esc(label)}
@@ -124,11 +136,17 @@ function gaugeCard({ label, percent, detail, color }) {
 
 function renderGauges(m) {
     const freq = m.cpu.freq_mhz ? ` · ${(m.cpu.freq_mhz / 1000).toFixed(2)} GHz` : '';
+    const temp = m.temperatures.cpu;
     const cards = [
         gaugeCard({
             label: 'CPU', percent: m.cpu.percent, color: COLORS.cpu,
             detail: `${m.cpu.cores} cores / ${m.cpu.threads} threads${freq}`,
         }),
+        ...(temp ? [gaugeCard({
+            label: 'CPU temp', percent: Math.min(100, temp.current), color: COLORS.cpu,
+            lv: tempLevel(temp), text: deg(temp.current), tipText: `${temp.current.toFixed(1)}°C`,
+            detail: `Hot at ${deg(temp.high)}`,
+        })] : []),
         gaugeCard({
             label: 'Memory', percent: m.memory.percent, color: COLORS.mem,
             detail: `${formatBytes(m.memory.used)} of ${formatBytes(m.memory.total)}`,
@@ -185,18 +203,43 @@ function svgEl(tag, attrs) {
 }
 
 function renderHistory(m) {
-    const host = $('history-chart');
-    const pts = m.history;
     const series = [
         { key: 'cpu', name: 'CPU', color: COLORS.cpu },
         { key: 'mem', name: 'Memory', color: COLORS.mem },
     ];
-
-    const last = pts[pts.length - 1];
+    const last = m.history[m.history.length - 1];
     $('history-legend').innerHTML = series.map((s) => `
         <span class="legend-item"><span class="swatch line" style="background:${s.color}"></span>
         ${s.name}<strong>${last ? pct(last[s.key]) : '–'}</strong></span>`).join('');
+    lineChart($('history-chart'), m.history, series, { unit: '%', title: 'CPU and memory usage' });
+}
 
+function renderTemperatures(m) {
+    const { cpu, sensors, history } = m.temperatures;
+    $('temp-note').textContent = cpu ? `Now ${deg(cpu.current)} · ${sensorName(cpu)}` : '';
+    if (cpu) {
+        lineChart($('temp-chart'), history, [{ key: 'cpu', name: 'CPU', color: COLORS.cpu }],
+            { unit: '°C', title: 'CPU temperature' });
+    } else {
+        $('temp-chart').innerHTML = '<p class="empty">No CPU temperature sensor found on this machine.</p>';
+    }
+
+    $('temp-rows').innerHTML = sensors.length ? [...sensors]
+        .sort((a, b) => b.current - a.current)
+        .map((s) => {
+            const lv = tempLevel(s);
+            const tip = `${sensorName(s)}: ${s.current.toFixed(1)}°C\nHot at ${deg(s.high)} · critical at ${deg(s.critical)}`;
+            return `<tr data-tip="${esc(tip)}">
+                <td class="name"><strong>${esc(s.chip)}</strong> <span class="muted">${esc(s.label)}</span></td>
+                <td class="num">${lv ? `<span class="badge ${lv.key}">${lv.label}</span> ` : ''}${s.current.toFixed(1)}°C</td>
+                <td class="num muted">${deg(s.high)}</td>
+            </tr>`;
+        }).join('') : '<tr><td colspan="3" class="empty">No sensors found.</td></tr>';
+}
+
+// draws series sharing a fixed 0-100 axis (percent or °C)
+function lineChart(host, pts, series, { unit, title }) {
+    const last = pts[pts.length - 1];
     if (pts.length < 2) {
         host.innerHTML = '<p class="empty">Collecting samples…</p>';
         return;
@@ -210,16 +253,16 @@ function renderHistory(m) {
     const t0 = pts[0].t;
     const t1 = last.t;
     const x = (t) => M.left + ((t - t0) / Math.max(1, t1 - t0)) * iw;
-    const y = (v) => M.top + ih - (v / 100) * ih;
+    const y = (v) => M.top + ih - (Math.min(v, 100) / 100) * ih;
 
     const svg = svgEl('svg', { width: W, height: H, viewBox: `0 0 ${W} ${H}`, role: 'img',
-        'aria-label': `CPU and memory usage over the last ${Math.round((t1 - t0) / 60)} minutes` });
+        'aria-label': `${title} over the last ${Math.round((t1 - t0) / 60)} minutes` });
 
     for (const v of [0, 25, 50, 75, 100]) {
         svg.append(svgEl('line', { x1: M.left, x2: W - M.right, y1: y(v), y2: y(v),
             class: v === 0 ? 'axis' : 'grid' }));
         const label = svgEl('text', { x: M.left - 8, y: y(v) + 4, class: 'tick', 'text-anchor': 'end' });
-        label.textContent = `${v}%`;
+        label.textContent = `${v}${unit}`;
         svg.append(label);
     }
     for (const [t, anchor] of [[t0, 'start'], [t1, 'end']]) {
@@ -257,7 +300,7 @@ function renderHistory(m) {
             dots[i].setAttribute('visibility', 'visible');
         });
         showTip(`${new Date(best.t * 1000).toLocaleTimeString()}\n` +
-            series.map((s) => `${s.name}: ${best[s.key].toFixed(1)}%`).join('\n'), e.clientX, e.clientY);
+            series.map((s) => `${s.name}: ${best[s.key].toFixed(1)}${unit}`).join('\n'), e.clientX, e.clientY);
     });
     overlay.addEventListener('mouseleave', () => {
         cross.setAttribute('visibility', 'hidden');
@@ -389,16 +432,23 @@ document.querySelectorAll('#proc-table .sort').forEach((btn) => {
 
 // ---------- polling ----------
 
-function render(m) {
-    $('dash-meta').textContent =
-        `${m.hostname} · ${m.os} · up ${formatUptime(m.uptime)} · booted ${new Date(m.boot_time * 1000).toLocaleString()}`;
+// everything that uses chart colors or measured widths. Network stays out: it
+// derives rates from the previous poll, so it must run once per response.
+function redraw(m) {
     renderGauges(m);
     renderHistory(m);
     renderCpuPie(m);
+    renderTemperatures(m);
     renderCores(m);
-    renderNetwork(m);
     renderProcesses(m);
     renderDisks(m);
+}
+
+function render(m) {
+    $('dash-meta').textContent =
+        `${m.hostname} · ${m.os} · up ${formatUptime(m.uptime)} · booted ${new Date(m.boot_time * 1000).toLocaleString()}`;
+    redraw(m);
+    renderNetwork(m);
 }
 
 async function poll() {
@@ -434,9 +484,15 @@ window.addEventListener('resize', () => {
     resizeTimer = setTimeout(() => {
         if (latest) {
             renderHistory(latest);
+            renderTemperatures(latest);
             renderCores(latest);
         }
     }, 150);
+});
+
+document.addEventListener('themechange', () => {
+    loadColors();
+    if (latest) redraw(latest);
 });
 
 poll();

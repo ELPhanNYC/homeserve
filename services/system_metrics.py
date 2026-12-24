@@ -15,11 +15,23 @@ _HISTORY_SECS = 300
 # a slow system-wide query), so it runs less often on its own thread
 _PROCESS_SECS = 10
 _TOP_PROCESSES = 15
+# reading a sensor can cost a real command to the device (NVMe, drivetemp),
+# so temperatures are sampled more gently than CPU load
+_TEMP_SECS = 5
+
+# hwmon chip names that report the CPU die, across Intel, AMD and Raspberry Pi
+_CPU_CHIPS = ("coretemp", "k10temp", "zenpower", "x86_pkg_temp", "cpu_thermal",
+              "cpu-thermal", "soc_thermal")
+# used when a sensor doesn't publish its own limits
+_DEFAULT_HIGH = 80.0
+_DEFAULT_CRITICAL = 95.0
 
 _lock = threading.Lock()
 _history = deque(maxlen=_HISTORY_SECS // _SAMPLE_SECS)
 _snapshot = {"per_core": [], "times": {}}
 _processes_latest = []
+_temps_latest = []
+_temp_history = deque(maxlen=_HISTORY_SECS // _TEMP_SECS)
 
 def _cpu_times(times):
     # fold platform-specific fields (irq, dpc, iowait, nice, ...) into "other"
@@ -76,8 +88,64 @@ def _sample_processes():
             pass
         time.sleep(_PROCESS_SECS)
 
+def _limit(value):
+    # some NVMe drives report 65261.85 for "no limit set"
+    return value if value and 0 < value < 150 else None
+
+def _temperatures():
+    # psutil only defines this on Linux/FreeBSD
+    read = getattr(psutil, "sensors_temperatures", None)
+    if read is None:
+        return []
+    sensors = []
+    for chip, entries in read().items():
+        for i, entry in enumerate(entries, start=1):
+            # unplugged or powered-down sensors read as None, 0 or nonsense
+            if entry.current is None or not 0 < entry.current < 150:
+                continue
+            critical = _limit(entry.critical) or _DEFAULT_CRITICAL
+            high = _limit(entry.high) or min(_DEFAULT_HIGH, critical - 10)
+            if high >= critical:
+                # psutil copies one limit over the other when only one is set
+                high = critical - 10
+            sensors.append({
+                "chip": chip,
+                "label": entry.label or (f"Sensor {i}" if len(entries) > 1 else ""),
+                "current": entry.current,
+                "high": high,
+                "critical": critical,
+                "is_cpu": chip in _CPU_CHIPS,
+            })
+    return sensors
+
+def _cpu_temperature(sensors):
+    cpu = [s for s in sensors if s["is_cpu"]]
+    # whole-package readings beat individual cores; Tdie beats Tctl, which
+    # carries a fan-control offset on some Ryzens
+    for prefix in ("Package", "Tdie", "Tctl"):
+        match = [s for s in cpu if s["label"].startswith(prefix)]
+        if match:
+            cpu = match
+            break
+    return max(cpu, key=lambda s: s["current"], default=None)
+
+def _sample_temperatures():
+    global _temps_latest
+    while True:
+        try:
+            sensors = _temperatures()
+        except Exception:
+            sensors = []
+        cpu = _cpu_temperature(sensors)
+        with _lock:
+            _temps_latest = sensors
+            if cpu:
+                _temp_history.append({"t": time.time(), "cpu": cpu["current"]})
+        time.sleep(_TEMP_SECS)
+
 threading.Thread(target=_sample, name="metrics-sampler", daemon=True).start()
 threading.Thread(target=_sample_processes, name="process-sampler", daemon=True).start()
+threading.Thread(target=_sample_temperatures, name="temperature-sampler", daemon=True).start()
 
 def _disks():
     disks = []
@@ -130,6 +198,8 @@ def getMetrics():
     with _lock:
         snap = _snapshot
         history = list(_history)
+        temps = _temps_latest
+        temp_history = list(_temp_history)
 
     per_core = snap["per_core"]
     return {
@@ -155,6 +225,11 @@ def getMetrics():
             "total": swap.total,
             "used": swap.used,
             "percent": swap.percent,
+        },
+        "temperatures": {
+            "cpu": _cpu_temperature(temps),
+            "sensors": temps,
+            "history": temp_history,
         },
         "disks": _disks(),
         # cumulative counters; the page derives throughput between polls

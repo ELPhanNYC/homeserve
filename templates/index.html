@@ -6,6 +6,7 @@
     <title>HomeServe</title>
     <link rel="icon" href="{{ url_for('static', filename='assets/homeserve-logo.ico') }}">
     <link rel="apple-touch-icon" href="{{ url_for('static', filename='assets/homeserve-logo.png') }}">
+    <script src="{{ url_for('static', filename='js/theme.js') }}"></script>
     <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
     <script src="{{ url_for('static', filename='js/index.js') }}" defer></script>
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -14,8 +15,25 @@
 </head>
 <body>
     <div class="page page-home">
-        <h1>HomeServe</h1>
-        <p class="subtitle">Local collection of web tools</p>
+        <div class="home-head">
+            <div>
+                <h1>HomeServe</h1>
+                <p class="subtitle">Local collection of web tools</p>
+            </div>
+            <label class="field theme-picker">
+                <span>Theme</span>
+                <select id="theme-select">
+                    <option value="midnight">Midnight</option>
+                    <option value="ocean">Ocean</option>
+                    <option value="forest">Forest</option>
+                    <option value="ember">Ember</option>
+                    <option value="graphite">Graphite</option>
+                    <option value="navy">Dark blue</option>
+                    <option value="black">Black</option>
+                    <option value="light">Light</option>
+                </select>
+            </label>
+        </div>
 
         <ul class="tool-list">
             <li><a href="{{ url_for('password_generator') }}">Password Generator</a></li>
@@ -48,6 +66,24 @@
                 <section class="card dash-card">
                     <div class="card-head"><h3>CPU time</h3></div>
                     <div class="pie-wrap" id="cpu-pie"></div>
+                </section>
+
+                <section class="card dash-card span-2">
+                    <div class="card-head">
+                        <h3>CPU temperature · last 5 min</h3>
+                        <span class="card-note" id="temp-note"></span>
+                    </div>
+                    <div class="chart" id="temp-chart"></div>
+                </section>
+
+                <section class="card dash-card">
+                    <div class="card-head"><h3>Temperature sensors</h3></div>
+                    <div class="table-scroll sensor-scroll">
+                        <table class="data-table">
+                            <thead><tr><th>Sensor</th><th class="num">Now</th><th class="num">Hot at</th></tr></thead>
+                            <tbody id="temp-rows"></tbody>
+                        </table>
+                    </div>
                 </section>
 
                 <section class="card dash-card span-2">

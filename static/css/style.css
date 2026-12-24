@@ -1,15 +1,153 @@
+/* Themes: each block below overrides the same set of variables. To add one, copy
+   a block, then add an <option> to the picker in templates/index.html.
+   --chart-cpu/mem/disk are picked to stay distinguishable for colorblind
+   viewers on that theme's --panel. */
 :root {
+    color-scheme: dark;
     --bg: #0d0e1a;
-    --surface: rgba(26, 27, 46, 0.72);
-    --surface-hover: rgba(35, 37, 61, 0.85);
-    --border: rgba(255, 255, 255, 0.08);
+    --panel: #1a1b2e;
+    --panel-hover: #23253d;
+    --overlay: #fff;
     --text: #f0f0f5;
     --text-muted: #a3a6c2;
     --accent: #8b5cf6;
     --accent-hover: #a78bfa;
     --accent2: #06b6d4;
     --accent3: #f472b6;
+    --on-accent: #fff;
+    --warn-text: #fbbf24;
+    --crit-text: #f87171;
+
+    --chart-cpu: #8b5cf6;
+    --chart-mem: #0891b2;
+    --chart-disk: #db2777;
+    --chart-warn: #f59e0b;
+    --chart-crit: #ef4444;
+
+    /* derived, so themes don't need to set these */
+    --surface: color-mix(in srgb, var(--panel) 72%, transparent);
+    --surface-hover: color-mix(in srgb, var(--panel-hover) 85%, transparent);
+    --inset: color-mix(in srgb, var(--bg) 60%, transparent);
+    --border: color-mix(in srgb, var(--overlay) 8%, transparent);
+    --chart-track: color-mix(in srgb, var(--overlay) 8%, transparent);
     --radius: 12px;
+}
+
+[data-theme="ocean"] {
+    --bg: #07151f;
+    --panel: #0f2433;
+    --panel-hover: #17334a;
+    --text-muted: #9bb4c7;
+    --accent: #38bdf8;
+    --accent-hover: #7dd3fc;
+    --accent2: #2dd4bf;
+    --accent3: #f0abfc;
+    --on-accent: #07151f;
+    --chart-cpu: #3b82f6;
+    --chart-mem: #0d9488;
+    --chart-disk: #c026d3;
+}
+
+[data-theme="forest"] {
+    --bg: #0c1510;
+    --panel: #16241b;
+    --panel-hover: #203428;
+    --text-muted: #a3b8a9;
+    --accent: #4ade80;
+    --accent-hover: #86efac;
+    --accent2: #a3e635;
+    --accent3: #f9a8d4;
+    --on-accent: #0c1510;
+    --chart-cpu: #16a34a;
+    --chart-mem: #8b5cf6;
+    --chart-disk: #0891b2;
+}
+
+[data-theme="ember"] {
+    --bg: #1a0f0d;
+    --panel: #2b1a17;
+    --panel-hover: #3b2520;
+    --text-muted: #c9aea6;
+    --accent: #fb923c;
+    --accent-hover: #fdba74;
+    --accent2: #fb7185;
+    --accent3: #f9a8d4;
+    --on-accent: #1a0f0d;
+    --chart-cpu: #db2777;
+    --chart-mem: #0891b2;
+    --chart-disk: #8b5cf6;
+}
+
+[data-theme="graphite"] {
+    --bg: #111214;
+    --panel: #1d1f23;
+    --panel-hover: #2a2d33;
+    --text-muted: #a6aab3;
+    --accent: #94a3b8;
+    --accent-hover: #cbd5e1;
+    --accent2: #cbd5e1;
+    --accent3: #f9a8d4;
+    --on-accent: #111214;
+    --chart-cpu: #3b82f6;
+    --chart-mem: #0d9488;
+    --chart-disk: #c026d3;
+}
+
+[data-theme="navy"] {
+    --bg: #050b24;
+    --panel: #0d1840;
+    --panel-hover: #162556;
+    --text-muted: #a3b1d6;
+    --accent: #60a5fa;
+    --accent-hover: #93c5fd;
+    --accent2: #818cf8;
+    --accent3: #f9a8d4;
+    --on-accent: #050b24;
+    --chart-cpu: #3b82f6;
+    --chart-mem: #0d9488;
+    --chart-disk: #c026d3;
+}
+
+[data-theme="black"] {
+    --bg: #000000;
+    --panel: #0e0e0e;
+    --panel-hover: #1c1c1c;
+    --text-muted: #a3a3a3;
+    --accent: #e5e5e5;
+    --accent-hover: #ffffff;
+    --accent2: #a3a3a3;
+    --accent3: #f9a8d4;
+    --on-accent: #000000;
+    --chart-cpu: #3b82f6;
+    --chart-mem: #0d9488;
+    --chart-disk: #c026d3;
+}
+
+/* true black: no colored glow behind the page */
+[data-theme="black"] body {
+    background-image: none;
+    animation: none;
+}
+
+[data-theme="light"] {
+    color-scheme: light;
+    --bg: #f1f3fa;
+    --panel: #ffffff;
+    --panel-hover: #f5f3ff;
+    --overlay: #1a1b2e;
+    --text: #1a1b2e;
+    --text-muted: #555a75;
+    --accent: #7c3aed;
+    --accent-hover: #6d28d9;
+    --accent2: #0e7490;
+    --accent3: #be185d;
+    --warn-text: #a14a07;
+    --crit-text: #b91c1c;
+    --chart-cpu: #7c3aed;
+    --chart-mem: #0891b2;
+    --chart-disk: #db2777;
+    --chart-warn: #d97706;
+    --chart-crit: #dc2626;
 }
 
 * {
@@ -26,10 +164,10 @@ body {
 
     background-color: var(--bg);
     background-image:
-        radial-gradient(circle at 15% 20%, rgba(139, 92, 246, 0.35), transparent 40%),
-        radial-gradient(circle at 85% 15%, rgba(6, 182, 212, 0.3), transparent 45%),
-        radial-gradient(circle at 50% 80%, rgba(244, 114, 182, 0.25), transparent 50%),
-        radial-gradient(circle at 90% 90%, rgba(139, 92, 246, 0.2), transparent 40%);
+        radial-gradient(circle at 15% 20%, color-mix(in srgb, var(--accent) 35%, transparent), transparent 40%),
+        radial-gradient(circle at 85% 15%, color-mix(in srgb, var(--accent2) 30%, transparent), transparent 45%),
+        radial-gradient(circle at 50% 80%, color-mix(in srgb, var(--accent3) 25%, transparent), transparent 50%),
+        radial-gradient(circle at 90% 90%, color-mix(in srgb, var(--accent) 20%, transparent), transparent 40%);
     background-attachment: fixed;
     background-size: 200% 200%;
     animation: drift 20s ease-in-out infinite;
@@ -94,11 +232,6 @@ h1 {
     margin: 0;
 }
 
-/* Standalone subtitle spacing on the home page (no back-link above it) */
-.page > .subtitle {
-    margin-bottom: 40px;
-}
-
 .card {
     background: var(--surface);
     backdrop-filter: blur(14px);
@@ -150,7 +283,7 @@ h1 {
 .tool-list a:hover {
     transform: translateY(-2px);
     border-color: var(--accent);
-    box-shadow: 0 12px 34px rgba(139, 92, 246, 0.25);
+    box-shadow: 0 12px 34px color-mix(in srgb, var(--accent) 25%, transparent);
 }
 
 .tool-list a::after {
@@ -169,7 +302,7 @@ form {
 input[type="text"],
 input[type="file"],
 select {
-    background: rgba(13, 14, 26, 0.6);
+    background: var(--inset);
     border: 1px solid var(--border);
     border-radius: 8px;
     color: var(--text);
@@ -187,14 +320,14 @@ input[type="file"]:focus,
 select:focus {
     outline: none;
     border-color: var(--accent);
-    box-shadow: 0 0 0 3px rgba(139, 92, 246, 0.2);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 20%, transparent);
 }
 
 input[type="submit"] {
     background: linear-gradient(90deg, var(--accent), var(--accent2));
     border: none;
     border-radius: 8px;
-    color: #fff;
+    color: var(--on-accent);
     padding: 12px 14px;
     font-size: 0.95rem;
     font-weight: 700;
@@ -265,7 +398,7 @@ input[type="submit"]:disabled {
     width: 20px;
     height: 20px;
     border-radius: 50%;
-    border: 3px solid rgba(255, 255, 255, 0.12);
+    border: 3px solid color-mix(in srgb, var(--overlay) 12%, transparent);
     border-top-color: var(--accent);
     border-right-color: var(--accent2);
     animation: spin 0.8s linear infinite;
@@ -306,7 +439,7 @@ input[type="submit"]:disabled {
 .camera-frame {
     position: relative;
     aspect-ratio: 16 / 9;
-    background: rgba(13, 14, 26, 0.8);
+    background: color-mix(in srgb, var(--bg) 80%, transparent);
     border-radius: 8px;
     overflow: hidden;
 }
@@ -350,6 +483,34 @@ input[type="submit"]:disabled {
    edges line up */
 .page-home {
     max-width: 1200px;
+}
+
+.home-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 16px 24px;
+    margin-bottom: 40px;
+}
+
+.theme-picker {
+    width: 160px;
+}
+
+/* machines with a sensor per core would otherwise stretch the whole row */
+.sensor-scroll {
+    max-height: 230px;
+    overflow-y: auto;
+}
+
+.sensor-scroll .data-table td.name {
+    white-space: normal;
+}
+
+.sensor-scroll .data-table :is(th, td) {
+    padding-left: 4px;
+    padding-right: 4px;
 }
 
 /* Home page: system dashboard */
@@ -465,7 +626,7 @@ input[type="submit"]:disabled {
 }
 
 .swatch-idle {
-    outline: 1px solid rgba(255, 255, 255, 0.25);
+    outline: 1px solid color-mix(in srgb, var(--overlay) 25%, transparent);
 }
 
 .badge {
@@ -480,8 +641,8 @@ input[type="submit"]:disabled {
 
 .badge.warn::before { content: "\25B2  "; }
 .badge.crit::before { content: "\25CF  "; }
-.badge.warn { color: #fbbf24; }
-.badge.crit { color: #f87171; }
+.badge.warn { color: var(--warn-text); }
+.badge.crit { color: var(--crit-text); }
 
 .dash-grid {
     display: grid;
@@ -553,11 +714,11 @@ input[type="submit"]:disabled {
 }
 
 .chart .grid {
-    stroke: rgba(255, 255, 255, 0.06);
+    stroke: color-mix(in srgb, var(--overlay) 6%, transparent);
 }
 
 .chart .axis {
-    stroke: rgba(255, 255, 255, 0.18);
+    stroke: color-mix(in srgb, var(--overlay) 18%, transparent);
 }
 
 .chart .tick {
@@ -567,12 +728,12 @@ input[type="submit"]:disabled {
 }
 
 .chart .crosshair {
-    stroke: rgba(255, 255, 255, 0.35);
+    stroke: color-mix(in srgb, var(--overlay) 35%, transparent);
     stroke-dasharray: 3 3;
 }
 
 .chart .dot {
-    stroke: #1a1b2e;
+    stroke: var(--panel);
     stroke-width: 2;
 }
 
@@ -638,7 +799,7 @@ input[type="submit"]:disabled {
 }
 
 .stat-pair div {
-    background: rgba(13, 14, 26, 0.6);
+    background: var(--inset);
     border: 1px solid var(--border);
     border-radius: 8px;
     padding: 10px 12px;
@@ -695,7 +856,7 @@ input[type="submit"]:disabled {
 }
 
 .data-table tbody tr:hover {
-    background: rgba(255, 255, 255, 0.03);
+    background: color-mix(in srgb, var(--overlay) 3%, transparent);
 }
 
 .data-table td.name {
@@ -731,14 +892,14 @@ input[type="submit"]:disabled {
     height: 6px;
     margin-right: 8px;
     border-radius: 3px;
-    background: linear-gradient(90deg, var(--c) var(--w), rgba(255, 255, 255, 0.08) var(--w));
+    background: linear-gradient(90deg, var(--c) var(--w), var(--chart-track) var(--w));
 }
 
 .row-meter {
     height: 4px;
     margin-top: 6px;
     border-radius: 2px;
-    background: rgba(255, 255, 255, 0.08);
+    background: var(--chart-track);
     overflow: hidden;
 }
 
@@ -756,7 +917,7 @@ input[type="submit"]:disabled {
     max-width: 280px;
     padding: 8px 10px;
     border-radius: 8px;
-    background: rgba(13, 14, 26, 0.95);
+    background: color-mix(in srgb, var(--bg) 95%, transparent);
     border: 1px solid var(--border);
     box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4);
     font-size: 0.8rem;
@@ -848,7 +1009,7 @@ input[type="submit"]:disabled {
     height: 65vh;
     min-height: 320px;
     overflow: auto;
-    background: rgba(13, 14, 26, 0.75);
+    background: color-mix(in srgb, var(--bg) 75%, transparent);
     border: 1px solid var(--border);
     border-radius: 8px;
     padding: 6px 0;
@@ -871,7 +1032,7 @@ input[type="submit"]:disabled {
 }
 
 .log-entry:hover {
-    background: rgba(255, 255, 255, 0.03);
+    background: color-mix(in srgb, var(--overlay) 3%, transparent);
 }
 
 .log-time {
@@ -889,15 +1050,15 @@ input[type="submit"]:disabled {
     word-break: break-word;
 }
 
-.log-entry.lvl-warning { border-left-color: #f59e0b; background: rgba(245, 158, 11, 0.06); }
-.log-entry.lvl-warning .log-level { color: #fbbf24; }
+.log-entry.lvl-warning { border-left-color: var(--chart-warn); background: color-mix(in srgb, var(--chart-warn) 6%, transparent); }
+.log-entry.lvl-warning .log-level { color: var(--warn-text); }
 .log-entry.lvl-error,
-.log-entry.lvl-critical { border-left-color: #ef4444; background: rgba(239, 68, 68, 0.08); }
+.log-entry.lvl-critical { border-left-color: var(--chart-crit); background: color-mix(in srgb, var(--chart-crit) 8%, transparent); }
 .log-entry.lvl-error .log-level,
-.log-entry.lvl-critical .log-level { color: #f87171; }
+.log-entry.lvl-critical .log-level { color: var(--crit-text); }
 
 .log-msg mark {
-    background: rgba(6, 182, 212, 0.35);
+    background: color-mix(in srgb, var(--accent2) 35%, transparent);
     color: var(--text);
     border-radius: 2px;
 }
