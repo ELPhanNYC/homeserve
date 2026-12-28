@@ -5,7 +5,7 @@ import threading
 import time
 from collections import OrderedDict
 from datetime import datetime
-from PIL import Image, ImageOps, features
+from PIL import Image, ImageOps
 import services.image_formatter as images  # also registers the HEIC decoder
 import services.db as db
 from services.file_share import ShareError
@@ -27,9 +27,6 @@ _INLINE = {
 }
 # browsers mostly can't show these, so they're converted to JPEG on the way out
 _CONVERTED = {"heic", "heif", "tif", "tiff"}
-_PIL_FORMATS = ["JPEG", "PNG", "GIF", "WEBP", "BMP", "HEIF", "TIFF"]
-if features.check("avif"):  # needs a recent Pillow
-    _PIL_FORMATS.append("AVIF")
 _TEXT = set("""
     txt md log csv tsv json xml yaml yml toml ini conf cfg env srt vtt sql
     html htm css js ts jsx tsx py rb go rs c h cpp hpp cs java kt php sh bat ps1
@@ -91,9 +88,7 @@ def _render(path, side, quality):
     if os.path.getsize(path) > _MAX_IMAGE_BYTES:
         raise ShareError(415, "That image is too large to preview.")
     try:
-        # naming the formats keeps Pillow from trying its other decoders on
-        # whatever somebody uploaded with an image extension
-        with Image.open(path, formats=_PIL_FORMATS) as im:
+        with Image.open(path, formats=images.READ_FORMATS) as im:
             # JPEGs can be decoded at reduced size; the rest need full memory
             if im.format not in ("JPEG", "MPO") and im.width * im.height > _MAX_PIXELS:
                 raise ShareError(415, "That image is too large to preview.")
@@ -109,7 +104,7 @@ def _render(path, side, quality):
 def _read_date_taken(path):
     if os.path.getsize(path) > _MAX_IMAGE_BYTES:
         return None
-    with Image.open(path, formats=_PIL_FORMATS) as im:
+    with Image.open(path, formats=images.READ_FORMATS) as im:
         # Pillow decodes the entire picture to look for EXIF at a PNG's very end
         if im.format == "PNG" and "exif" not in im.info:
             return None

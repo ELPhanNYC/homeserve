@@ -1,8 +1,15 @@
 import io
-from PIL import Image, ImageOps
+from PIL import Image, ImageOps, features
 from pillow_heif import register_heif_opener
 
 register_heif_opener()  # enables HEIC read + write
+
+# The only formats that are ever opened, going by a file's contents and not its
+# name. Pillow has decoders for dozens of obscure ones, where most of its security
+# holes turn up.
+READ_FORMATS = ["JPEG", "PNG", "GIF", "WEBP", "BMP", "HEIF", "TIFF"]
+if features.check("avif"):  # needs a recent Pillow
+    READ_FORMATS.append("AVIF")
 
 PIL_FORMATS = {
     "jpg": "JPEG", "jpeg": "JPEG", "png": "PNG",
@@ -35,7 +42,7 @@ def _normalize_mode(im, pil_fmt):
 
 def formatImage(f, ext):
     pil_fmt = PIL_FORMATS[ext]
-    with Image.open(f) as im:
+    with Image.open(f, formats=READ_FORMATS) as im:
         im = ImageOps.exif_transpose(im)
         im = _normalize_mode(im, pil_fmt)
         buf = io.BytesIO()

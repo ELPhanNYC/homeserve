@@ -9,7 +9,7 @@ import re
 import logging
 import sqlite3
 from logging.handlers import TimedRotatingFileHandler
-from PIL import UnidentifiedImageError
+from PIL import Image, UnidentifiedImageError
 from werkzeug.middleware.proxy_fix import ProxyFix
 from werkzeug.utils import secure_filename
 from markupsafe import escape
@@ -115,6 +115,9 @@ def mirror_switch_back():
 SESSION_COOKIE = "homeserve_session"
 # everything else needs a login, including any route added later
 PUBLIC_ENDPOINTS = {"login", "static", "favicon"}
+# plenty for a username and password; without a limit, anyone could fill the disk
+# with a huge "login"
+MAX_PUBLIC_BODY = 32 * 1024
 
 @app.before_request
 def _require_login():
@@ -124,6 +127,7 @@ def _require_login():
             request.headers.get("Sec-Fetch-Site") in ("cross-site", "same-site"):
         abort(403, "That request came from another website.")
     if request.endpoint in PUBLIC_ENDPOINTS:
+        request.max_content_length = MAX_PUBLIC_BODY
         return None
     g.user = auth.sessionUser(request.cookies.get(SESSION_COOKIE))
     if g.user:
@@ -232,7 +236,10 @@ def audio_download():
 
     tmpdir = tempfile.mkdtemp()
     try:
-        mp3_path = convert.convertToMp3(url, tmpdir, 192)
+        mp3_path = convert.convertToMp3(str(url), tmpdir, 192)
+    except convert.LinkError as e:
+        _cleanup(tmpdir)
+        abort(400, str(e))
     except Exception as e:
         _cleanup(tmpdir)
         abort(500, f"Failed to process URL: {e}")
@@ -319,7 +326,7 @@ def format_image():
         for upload in uploads:
             try:
                 data = format.formatImage(upload, req_format)
-            except (UnidentifiedImageError, OSError):
+            except (UnidentifiedImageError, Image.DecompressionBombError, OSError):
                 abort(400, f"Could not read {upload.filename} as an image.")
 
             stem = os.path.splitext(secure_filename(upload.filename))[0] or "image"
