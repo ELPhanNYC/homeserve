@@ -95,6 +95,11 @@ async function run(url, payload, { shown, asked, draft }) {
         await readEvents(res, (event) => {
             if (event.status) status = event.status;
             if (event.sources) showSources(answer.links, event.sources);
+            if (event.reset) {
+                status = 'Thinking';
+                text = '';
+                answer.body.textContent = '';
+            }
             if (event.text) {
                 // follow the text, unless the reader has scrolled up
                 const atEnd = window.innerHeight + window.scrollY >= document.body.scrollHeight - 80;

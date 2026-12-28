@@ -430,6 +430,7 @@ Back up three things, ideally somewhere outside your home:
 | Assistant can't reach Ollama | `systemctl status ollama`, and check `OLLAMA_URL` |
 | Web search refuses the key or reached its limit | Check `TAVILY_API_KEY`, and the account on tavily.com |
 | Answers are cut off | Raise `OLLAMA_REPLY_TOKENS` |
+| Answers contain the model's thinking, or take very long | The model may be one that always thinks, like `qwen3:4b`. HomeServe hides the thinking, but it still takes time. Use `qwen3:1.7b` or `qwen3:4b-instruct` |
 | Answers ramble | Ask for a length, such as "in two sentences", and start a new chat when changing the subject. Answers that go in circles are stopped automatically |
 | No temperatures | They need Linux, see [Temperatures](#temperatures) |
 

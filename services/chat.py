@@ -171,6 +171,16 @@ def _pdf_text(path):
     return text, len(text) >= limit
 
 
+def _answer(text, finished):
+    """What a model wrote, without its thinking. Some models think even when told
+    not to, and some only mark where it ends."""
+    text = text.rpartition("</think>")[2].partition("<think>")[0]
+    if not finished:
+        # the end could be the start of a tag that's still being written
+        text = re.sub(r"</?(t(h(i(nk?)?)?)?)?$", "", text)
+    return text.lstrip()
+
+
 class _LoopGuard:
     """Notices when a text keeps repeating the same sentences."""
 
@@ -194,6 +204,7 @@ class _LoopGuard:
 class Reply:
     """One running answer, as lines of JSON for the browser:
     {"status": ...}, {"sources": [...]}, {"text": ...}, then {"done": true, ...} or {"error": ...}.
+    A text with "reset" replaces what came before it, which was only thinking.
 
     The work happens in a thread. That way a line can be sent every few seconds
     even while the model is still reading, which is the only way to find out that
@@ -350,7 +361,19 @@ class Reply:
             raise _Cancelled
 
     def _read(self, response, show, started):
-        text, guard = [], _LoopGuard()
+        text, shown, guard = "", "", _LoopGuard()
+
+        def update(finished=False):
+            nonlocal shown
+            answer = _answer(text, finished)
+            if show and answer != shown:
+                if answer.startswith(shown):
+                    self.send(text=answer[len(shown):])
+                else:
+                    self.send(text=answer, reset=True)
+                shown = answer
+            return answer
+
         for line in response:
             self._check()
             if not line.strip():
@@ -361,19 +384,18 @@ class Reply:
                 raise ChatError(502, "Ollama stopped in the middle of the answer. The log has the details.")
             piece = (event.get("message") or {}).get("content") or ""
             if piece:
-                text.append(piece)
-                if show:
-                    self.send(text=piece)
+                text += piece
+                update()
                 if guard.add(piece):
                     self._logger.info("chat: %s, stopped a loop after %.1fs", self._label, time.monotonic() - started)
                     self._looped = show  # notes for a summary are fine without it
-                    return "".join(text), False
+                    return update(True), False
             if event.get("done"):
                 # never what was asked or answered: everyone can read the log
                 self._logger.info("chat: %s, read %s and wrote %s tokens in %.1fs", self._label,
                                   event.get("prompt_eval_count", "?"), event.get("eval_count", "?"),
                                   time.monotonic() - started)
-                return "".join(text), event.get("done_reason") == "length"
+                return update(True), event.get("done_reason") == "length"
         self._check()
         raise ChatError(502, "Ollama stopped in the middle of the answer.")
 
