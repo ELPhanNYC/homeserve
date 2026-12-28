@@ -33,7 +33,7 @@
             <textarea id="chat-input" aria-label="Message" placeholder="Ask something, or paste a text to summarize" autofocus></textarea>
             {% if search %}
             <label class="check"><input type="checkbox" id="chat-web"> Search the web</label>
-            <p class="chat-note" id="chat-web-note" hidden>Your question is sent to Ollama's search service. Nothing else is: not your files, and not this conversation, so ask a complete question.</p>
+            <p class="chat-note" id="chat-web-note" hidden>Your question is sent to Tavily, a search service. Nothing else is: not your files, and not this conversation, so ask a complete question.</p>
             {% endif %}
             <div class="chat-actions">
                 <input type="submit" id="chat-send" value="Send">

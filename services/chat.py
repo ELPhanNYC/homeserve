@@ -34,7 +34,7 @@ _BEAT_SECS = 2         # how soon a closed page is noticed
 MAX_PDF_BYTES = 50 * 1024 * 1024
 _PDF_SECS = 45
 
-_SEARCH_URL = "https://ollama.com/api/web_search"
+_SEARCH_URL = "https://api.tavily.com/search"
 _SEARCH_SECS = 20
 _MAX_SEARCH_BYTES = 4 * 1024 * 1024
 MAX_QUESTION = 400     # characters; also keeps a pasted document from being sent out
@@ -59,10 +59,10 @@ _COMBINE = (
     "sentences on what the text is, then the key points as a short list.\n\n")
 
 _SEARCH_ERRORS = {
-    401: "The search service refused the key. Check OLLAMA_API_KEY on the server.",
-    402: "The Ollama account has no credit left for web searches.",
-    403: "The Ollama account isn't allowed to search the web.",
-    429: "The Ollama account has reached its search limit. Try again later.",
+    401: "Tavily refused the key. Check TAVILY_API_KEY on the server.",
+    429: "Too many searches at once. Try again in a minute.",
+    432: "This month's web searches are used up. The Tavily account shows when they reset.",
+    433: "The Tavily account has reached its spending limit.",
 }
 
 # a second reply at the same time would make both crawl
@@ -95,7 +95,7 @@ def canSearch():
 
 
 def _search_key():
-    return os.getenv("OLLAMA_API_KEY", "").strip()
+    return os.getenv("TAVILY_API_KEY", "").strip()
 
 
 def canSummarize(name):
@@ -255,8 +255,8 @@ class Reply:
     def search(self, question):
         """Web pages about the question: [{"title", "url", "content"}, ...]"""
         try:
-            with self._post(_SEARCH_URL, {"query": question, "max_results": _RESULTS}, _SEARCH_SECS,
-                            {"Authorization": f"Bearer {_search_key()}"}) as response:
+            with self._post(_SEARCH_URL, {"query": question, "max_results": _RESULTS, "search_depth": "basic"},
+                            _SEARCH_SECS, {"Authorization": f"Bearer {_search_key()}"}) as response:
                 if response.status != 200:
                     raise ChatError(502, _SEARCH_ERRORS.get(
                         response.status, f"The search service had a problem ({response.status}). Try again later."))
