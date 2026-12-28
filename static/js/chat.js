@@ -118,6 +118,7 @@ async function run(url, payload, { shown, asked, draft }) {
     if (error) notes.push(error);
     else if (!end) notes.push('Stopped.');
     if (end?.cut) notes.push('The answer reached its length limit.');
+    if (end?.looped) notes.push('Stopped, because the model kept repeating itself.');
     if (end?.partial) notes.push('The text was too long, so this only covers the beginning.');
     if (end?.forgot) notes.push('The oldest messages no longer fit and were left out.');
     answer.note.textContent = notes.join(' ');

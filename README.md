@@ -97,6 +97,7 @@ Settings are read from `.env` in the HomeServe folder, or from the environment. 
 | `RTSP_TLS_VERIFY` | `0` | `1` only if your cameras have trusted certificates; most don't |
 | `OLLAMA_MODEL` | off | Turns on the assistant, e.g. `qwen3:1.7b` |
 | `OLLAMA_URL` | `http://127.0.0.1:11434` | Where Ollama runs |
+| `OLLAMA_REPLY_TOKENS` | `1000` | Longest chat or web answer, 100 to 3500. 1000 is about 750 words; longer answers take longer |
 | `TAVILY_API_KEY` | off | Adds web search to the assistant |
 | `TRUST_PROXY` | off | `1` only behind exactly one reverse proxy |
 | `AUTH_DB` | `data/homeserve.db` | The database file |
@@ -428,6 +429,8 @@ Back up three things, ideally somewhere outside your home:
 | Transfers stop after 30 seconds | Start gunicorn with `--worker-class gthread`, as [above](#running-it-for-real) |
 | Assistant can't reach Ollama | `systemctl status ollama`, and check `OLLAMA_URL` |
 | Web search refuses the key or reached its limit | Check `TAVILY_API_KEY`, and the account on tavily.com |
+| Answers are cut off | Raise `OLLAMA_REPLY_TOKENS` |
+| Answers ramble | Ask for a length, such as "in two sentences", and start a new chat when changing the subject. Answers that go in circles are stopped automatically |
 | No temperatures | They need Linux, see [Temperatures](#temperatures) |
 
 ## Development
