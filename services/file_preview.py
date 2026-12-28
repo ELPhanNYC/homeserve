@@ -2,9 +2,12 @@ import codecs
 import io
 import os
 import threading
+import time
 from collections import OrderedDict
+from datetime import datetime
 from PIL import Image, ImageOps, features
 import services.image_formatter as images  # also registers the HEIC decoder
+import services.db as db
 from services.file_share import ShareError
 
 # Only these types are ever sent for display. Anything else (.html above all)
@@ -50,6 +53,9 @@ _THUMB_SIDE = 400
 _MAX_THUMBS = 1500  # roughly 30 MB
 _thumbs = OrderedDict()
 _thumbs_lock = threading.Lock()
+
+_EXIF_IFD, _DATE_TAKEN = 0x8769, 36867
+_date_slots = threading.Semaphore(2)
 
 
 def _ext(name):
@@ -98,6 +104,72 @@ def _render(path, side, quality):
             return buf.getvalue()
     except (OSError, ValueError, SyntaxError, Image.DecompressionBombError):
         raise ShareError(415, "That image couldn't be read.")
+
+
+def _read_date_taken(path):
+    if os.path.getsize(path) > _MAX_IMAGE_BYTES:
+        return None
+    with Image.open(path, formats=_PIL_FORMATS) as im:
+        # Pillow decodes the entire picture to look for EXIF at a PNG's very end
+        if im.format == "PNG" and "exif" not in im.info:
+            return None
+        text = im.getexif().get_ifd(_EXIF_IFD).get(_DATE_TAKEN)
+    # cameras without a set clock write zeros or spaces, which strptime refuses
+    return datetime.strptime(str(text).strip("\0 "), "%Y:%m:%d %H:%M:%S").isoformat()
+
+
+def _has_date(entry):
+    return not entry["is_dir"] and previewKind(entry["name"]) == "image" and _ext(entry["name"]) != "svg"
+
+
+def _save_dates(rows):
+    with db.connect() as con:
+        con.executemany("INSERT OR REPLACE INTO photo_dates (name, mtime_ns, size, taken) VALUES (?, ?, ?, ?)", rows)
+
+
+def addDates(folder, entries, seconds=None):
+    """Set "taken" on each entry of a folder listing: when a photo was taken, like
+    '2026-07-04T15:30:00', or None if it doesn't say. It's the time on the
+    camera's clock; most photos don't name a timezone.
+
+    Dates are remembered, so each photo is opened once. Returns how many are left
+    to read if that takes longer than the given number of seconds."""
+    unread = []
+    with db.connect() as con:
+        for e in entries:
+            e["taken"] = None
+            if not _has_date(e):
+                continue
+            row = con.execute("SELECT taken FROM photo_dates WHERE name = ? AND mtime_ns = ? AND size = ?",
+                              (e["name"], e["mtime_ns"], e["size"])).fetchone()
+            if row:
+                e["taken"] = row[0]
+            else:
+                unread.append(e)
+
+    started = time.monotonic()
+    rows = []
+    try:
+        for i, e in enumerate(unread):
+            if seconds is not None and time.monotonic() - started > seconds:
+                return len(unread) - i
+            try:
+                with _date_slots:
+                    e["taken"] = _read_date_taken(os.path.join(folder, e["name"]))
+            except OSError as error:
+                if error.errno is not None:
+                    continue  # a problem with the drive or file, so don't remember it
+                # otherwise Pillow can't read it, and never will
+            except Exception:
+                pass  # damaged metadata fails in many ways, and it's never worth an error
+            rows.append((e["name"], e["mtime_ns"], e["size"], e["taken"]))
+            if len(rows) >= 100:
+                _save_dates(rows)
+                rows = []
+        return 0
+    finally:
+        if rows:
+            _save_dates(rows)
 
 
 def convertImage(path):

@@ -169,21 +169,55 @@ function trashView(entries) {
         el('tbody', {}, ...rows));
 }
 
+// EXIF dates have no timezone, so this shows the time on the camera's clock
+const takenText = (entry) => (entry.taken ? formatDate(new Date(entry.taken) / 1000) : '');
+
+// filled in by loadDates() once they arrive
+function takenLabel(entry, tag, props) {
+    const node = el(tag, { ...props, textContent: takenText(entry) });
+    node.dataset.taken = entry.name;
+    return node;
+}
+
+async function loadDates(data, url) {
+    if (!data.entries.some((e) => e.preview === 'image')) return;
+    try {
+        const res = await fetch(url, { cache: 'no-store' });
+        if (!res.ok) return;
+        const dates = await res.json();
+        for (const entry of data.entries) entry.taken = dates[entry.name];
+    } catch {
+        return; // only an extra; the list works without it
+    }
+    if (viewer.open) showNote();
+    if (data !== lastData) return; // another folder was opened meanwhile
+    const byName = new Map(data.entries.map((e) => [e.name, e]));
+    $('items').querySelectorAll('[data-taken]').forEach((node) => {
+        node.textContent = takenText(byName.get(node.dataset.taken));
+    });
+}
+
 function listView(path, entries) {
+    const photos = entries.some((e) => e.preview === 'image');
+    const uploaders = entries.some((e) => e.uploader);
     const rows = entries.map((entry) => {
         const target = join(path, entry.name);
         const when = formatDate(entry.modified);
         return setUpItem(el('tr', {},
             el('td', { className: 'name' }, itemLink(target, entry)),
+            ...(uploaders ? [el('td', { className: 'muted by', textContent: entry.uploader || '', title: entry.uploader || '' })] : []),
             el('td', { className: 'num muted', textContent: entry.is_dir ? '–' : formatBytes(entry.size) }),
-            el('td', { className: 'num muted', textContent: when }),
+            ...(photos ? [takenLabel(entry, 'td', { className: 'num muted date' })] : []),
+            el('td', { className: 'num muted date', textContent: when }),
             el('td', {}, moreButton(entry))), target, entry);
     });
     return el('table', { className: 'data-table file-table' },
         el('thead', {}, el('tr', {},
             el('th', { textContent: 'Name' }),
-            el('th', { className: 'num', textContent: 'Size' }),
-            el('th', { className: 'num', textContent: 'Modified' }),
+            ...(uploaders ? [el('th', { className: 'by', textContent: 'Uploaded by' })] : []),
+            el('th', { className: 'num size', textContent: 'Size' }),
+            ...(photos ? [el('th', { className: 'num date', textContent: 'Taken' })] : []),
+            el('th', { className: 'num date', textContent: 'Modified' }),
             el('th', { ariaLabel: 'Actions' }))),
         el('tbody', {}, ...rows));
 }
@@ -192,7 +226,9 @@ function gridView(path, entries) {
     return el('div', { className: 'file-grid' }, ...entries.map((entry) => {
         const target = join(path, entry.name);
         const visual = el('div', { className: 'tile-picture' }, picture(target, entry));
-        return setUpItem(el('div', {}, itemLink(target, entry, visual), moreButton(entry)), target, entry);
+        const link = itemLink(target, entry, visual);
+        if (entry.preview === 'image') link.append(takenLabel(entry, 'span', { className: 'tile-date' }));
+        return setUpItem(el('div', {}, link, moreButton(entry)), target, entry);
     }));
 }
 
@@ -225,13 +261,25 @@ async function load() {
     const url = trash ? `${urls.trash}?${query({ page, per_page })}`
         : `${urls.list}?${query({ path, page, sort, order, per_page })}`;
     try {
-        const res = await fetch(url, { cache: 'no-store' });
+        let res;
+        for (;;) {
+            res = await fetch(url, { cache: 'no-store' });
+            if (id !== loadId) return; // another folder was opened meanwhile
+            if (res.status !== 202) break;
+            // sorting by date taken has to open every photo in the folder once
+            const { left, total } = await res.json();
+            if (id !== loadId) return;
+            $('items').replaceChildren(el('p', { className: 'empty',
+                textContent: 'Reading when these photos were taken. This is only slow the first time.' }));
+            setStatus(`${left.toLocaleString()} of ${total.toLocaleString()} left to read…`);
+        }
         if (!res.ok) throw new Error(await errorMessage(res));
         const data = await res.json();
-        if (id !== loadId) return; // another folder was opened meanwhile
+        if (id !== loadId) return;
         lastData = { path, trash, ...data };
         if (!trash) free = data.free;
         render();
+        if (!trash && sort !== 'taken') loadDates(lastData, `${urls.dates}?${query({ path, page, sort, order, per_page })}`);
         setStatus(trash ? `Items are deleted for good after ${data.days} days` : `${formatBytes(free)} available`);
     } catch (err) {
         if (id !== loadId) return;
@@ -308,6 +356,13 @@ async function showText(url, isCurrent) {
     }
 }
 
+function showNote() {
+    const entry = viewing.files[viewing.index];
+    const taken = takenText(entry);
+    $('viewer-note').textContent = [taken && `Taken ${taken}`, entry.uploader && `Uploaded by ${entry.uploader}`,
+        formatBytes(entry.size)].filter(Boolean).join(' · ');
+}
+
 function showFile(index) {
     viewing.index = index;
     const entry = viewing.files[index];
@@ -318,7 +373,7 @@ function showFile(index) {
     const failed = (message) => () => { if (isCurrent()) noPreview(message); };
 
     $('viewer-name').textContent = entry.name;
-    $('viewer-note').textContent = formatBytes(entry.size);
+    showNote();
     $('viewer-download').href = downloadUrl(path);
     $('viewer-download').download = entry.name;
     $('viewer-prev').disabled = index === 0;

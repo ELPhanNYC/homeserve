@@ -5,6 +5,7 @@ import time
 from collections import deque
 import psutil
 from services.drive_health import getDriveHealth
+from services.mirror import getMirror
 
 # psutil remembers the previous cpu_percent() sample per thread (and per
 # Process object), and Flask serves each request on a new thread -- so calling
@@ -240,6 +241,7 @@ def getMetrics():
         },
         "disks": _disks(),
         "drive_health": getDriveHealth(),
+        "mirror": getMirror(),
         # cumulative counters; the page derives throughput between polls
         "network": {
             "sent": net.bytes_sent,

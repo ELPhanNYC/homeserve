@@ -20,6 +20,7 @@
                 <h1>HomeServe</h1>
                 <p class="subtitle">Local collection of web tools</p>
             </div>
+            <div class="home-controls">
             <label class="field theme-picker">
                 <span>Theme</span>
                 <select id="theme-select">
@@ -33,6 +34,10 @@
                     <option value="light">Light</option>
                 </select>
             </label>
+            <form method="post" action="{{ url_for('logout') }}">
+                <button class="secondary-button" title="Logged in as {{ g.user }}">Log out</button>
+            </form>
+            </div>
         </div>
 
         <ul class="tool-list">
@@ -56,6 +61,15 @@
             <div class="gauge-grid" id="gauges"></div>
 
             <div class="dash-grid">
+                <section class="card dash-card span-all" id="mirror-card" hidden>
+                    <div class="card-head">
+                        <h3>Storage mirror</h3>
+                        <span class="card-note" id="mirror-note"></span>
+                    </div>
+                    <div class="health-status" id="mirror-status"></div>
+                    <button type="button" class="secondary-button mirror-back" id="mirror-back" data-url="{{ url_for('mirror_switch_back') }}" hidden>Switch back to the main drive</button>
+                </section>
+
                 <section class="card dash-card span-all" id="health-card" hidden>
                     <div class="card-head">
                         <h3>Drive health</h3>

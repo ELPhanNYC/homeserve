@@ -97,6 +97,7 @@ function render() {
 
 async function loadFiles() {
     const res = await fetch(card.dataset.files, { cache: 'no-store' });
+    if (res.status === 401) location.reload(); // logged out: leads to the login page
     if (!res.ok) throw new Error(`Couldn't list log files (${res.status})`);
     const files = await res.json();
     const current = fileSelect.value;

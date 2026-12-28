@@ -34,11 +34,28 @@ class ShareError(Exception):
         self.message = message
 
 
-def _root():
-    configured = os.getenv("SHARE_DIR", "").strip()
-    if not configured:
+# set by services/mirror.py when the main drive is offline
+_other_root = None
+_problem = None
+
+
+def useRoot(path, problem=None):
+    """Serve files from path instead of SHARE_DIR (None: SHARE_DIR again), or
+    refuse everything because of a problem."""
+    global _other_root, _problem
+    _other_root, _problem = path, problem
+
+
+def mainDir():
+    return os.path.realpath(os.path.expanduser(os.getenv("SHARE_DIR", "").strip()))
+
+
+def rootDir():
+    if not isConfigured():
         raise ShareError(503, "File sharing isn't set up. Add SHARE_DIR to .env and restart the app.")
-    root = os.path.realpath(os.path.expanduser(configured))
+    if _problem:
+        raise ShareError(503, _problem)
+    root = _other_root or mainDir()
     # never create it: if a data drive isn't mounted, uploads would silently
     # fill the system disk instead
     if not os.path.isdir(root):
@@ -52,7 +69,7 @@ def isConfigured():
 
 def _resolve(rel):
     """Absolute path for a share-relative one, refusing anything outside the share."""
-    root = _root()
+    root = rootDir()
     parts = [p for p in (rel or "").split("/") if p]
     for p in parts:
         # dotfiles are never listed, so they aren't reachable by name either
@@ -65,7 +82,7 @@ def _resolve(rel):
     return path
 
 
-def _folder(rel):
+def resolveFolder(rel):
     path = _resolve(rel)
     if not os.path.isdir(path):
         raise ShareError(404, "That folder doesn't exist.")
@@ -102,8 +119,9 @@ def _paginate(entries, page, per_page):
     }
 
 
-def listFolder(rel, page=1, per_page=50, sort="name", descending=False):
-    folder = _folder(rel)
+def listFolder(rel, page=1, per_page=50, sort="name", descending=False, add_dates=None):
+    """add_dates(folder, entries) sets "taken" on each entry, for sort="taken"."""
+    folder = resolveFolder(rel)
     entries = []
     try:
         with os.scandir(folder) as found:
@@ -122,6 +140,7 @@ def listFolder(rel, page=1, per_page=50, sort="name", descending=False):
                     "is_dir": is_dir,
                     "size": None if is_dir else st.st_size,
                     "modified": st.st_mtime,
+                    "mtime_ns": st.st_mtime_ns,
                 })
     except PermissionError:
         raise ShareError(403, "The server isn't allowed to read that folder.")
@@ -130,6 +149,11 @@ def listFolder(rel, page=1, per_page=50, sort="name", descending=False):
     entries.sort(key=lambda e: _natural(e["name"]), reverse=descending and sort == "name")
     if sort in ("size", "modified"):
         entries.sort(key=lambda e: e[sort] or 0, reverse=descending)
+    elif sort == "taken":
+        add_dates(folder, entries)
+        entries.sort(key=lambda e: e["taken"] or "", reverse=descending)
+        # whichever way round, whatever has no date comes last
+        entries.sort(key=lambda e: not e["taken"])
     entries.sort(key=lambda e: not e["is_dir"])
 
     return {
@@ -148,7 +172,7 @@ def resolveFile(rel):
 def makeFolder(rel, name):
     name = _check_name(name)
     try:
-        os.mkdir(os.path.join(_folder(rel), name))
+        os.mkdir(os.path.join(resolveFolder(rel), name))
     except FileExistsError:
         raise ShareError(409, "Something with that name already exists.")
     except PermissionError:
@@ -163,7 +187,7 @@ def _source(rel):
         raise ShareError(400, "The shared folder itself can't be changed.")
     _resolve(rel)
     # not _resolve()'s result: that follows links, and would move the target
-    src = os.path.join(_folder(parent), name)
+    src = os.path.join(resolveFolder(parent), name)
     if not os.path.lexists(src):
         raise ShareError(404, "That item doesn't exist any more.")
     if os.path.islink(src):
@@ -210,7 +234,7 @@ def _relocate_locked(src, dest):
 def moveItem(rel, dest_rel):
     """Move a file or folder into another folder. Never replaces anything."""
     src, name = _source(rel)
-    dest_folder = _folder(dest_rel)
+    dest_folder = resolveFolder(dest_rel)
     if dest_folder == os.path.dirname(src):
         raise ShareError(409, f'"{name}" is already in that folder.')
     if os.path.commonpath([src, dest_folder]) == src:
@@ -233,7 +257,7 @@ def renameItem(rel, new_name):
 #   <share>/.trash/<id>/info.json  where it came from and when it was deleted
 
 def _trash_dir(create=False):
-    path = os.path.join(_root(), _TRASH)
+    path = os.path.join(rootDir(), _TRASH)
     if create:
         os.makedirs(path, mode=0o700, exist_ok=True)
     return path
@@ -385,10 +409,11 @@ def _remove_stale_parts(folder):
             pass
 
 
-def saveUpload(rel, name, stream, length):
-    """Stream a request body into the share. Returns the name it was saved as."""
+def saveUpload(rel, name, stream, length, on_received):
+    """Stream a request body into the share. Returns the name it was saved as.
+    on_received(path) is called with the complete file, before anyone can see it."""
     name = _check_name(name)
-    folder = _folder(rel)
+    folder = resolveFolder(rel)
     if length is None:
         raise ShareError(411, "Upload size missing.")
     if length > shutil.disk_usage(folder).free - RESERVE_BYTES:
@@ -405,6 +430,7 @@ def saveUpload(rel, name, stream, length):
                 received += len(chunk)
         if received != length:
             raise ShareError(400, "The upload was interrupted.")
+        on_received(part)
         with _rename_lock:
             saved, path = _claim_name(folder, name)
             try:

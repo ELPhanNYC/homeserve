@@ -1,5 +1,4 @@
-from flask import Flask, Response, request, send_file, abort, render_template, jsonify
-from flask_cors import CORS
+from flask import Flask, Response, request, send_file, abort, render_template, jsonify, redirect, url_for, g
 import tempfile
 import shutil
 import os
@@ -8,8 +7,10 @@ import zipfile
 import uuid
 import re
 import logging
+import sqlite3
 from logging.handlers import TimedRotatingFileHandler
 from PIL import UnidentifiedImageError
+from werkzeug.middleware.proxy_fix import ProxyFix
 from werkzeug.utils import secure_filename
 from markupsafe import escape
 from dotenv import load_dotenv
@@ -19,6 +20,9 @@ import services.system_metrics as metrics
 import services.log_reader as logs
 import services.file_share as share
 import services.file_preview as preview
+import services.auth as auth
+import services.mirror as mirror
+import services.uploads as uploads
 
 # NSSM may start us from a different cwd, so load .env from next to this file
 load_dotenv(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".env"))
@@ -28,10 +32,11 @@ import services.rtsp_config as rtsp
 from services.camera_stream import CameraStream, BOUNDARY
 
 app = Flask(__name__)
-# The file share is left out of CORS: with it, any website open in a browser on
-# the LAN could read and write shared files. Its writes use PUT, which browsers
-# won't send cross-site without CORS approval.
-CORS(app, resources={r"/(?!files).*": {}})
+# Behind a reverse proxy every request seems to come from the proxy, over plain
+# HTTP. This reads the visitor's real address and scheme from its headers. Only
+# on request, because without a proxy anyone could fake those headers.
+if os.getenv("TRUST_PROXY", "").strip() == "1":
+    app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1, x_proto=1)
 
 # NSSM discards stdout/stderr, so write errors (with tracebacks) to a file
 LOG_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "logs")
@@ -78,6 +83,108 @@ def _log_500(e):
         # raised via abort(500, ...) -- the reason is in the description
         app.logger.error("500 on %s %s: %s", request.method, request.path, e.description)
     return e
+
+mirror.start(app.logger)
+
+def _changes_files():
+    return request.method == "PUT" and request.path.startswith("/files/")
+
+@app.after_request
+def _mirror_changes(response):
+    if _changes_files() and response.status_code < 400:
+        mirror.changed()
+    elif request.path.startswith("/files/") and response.status_code == 500:
+        mirror.suspectDrive()
+    return response
+
+@app.teardown_request
+def _write_done(_error):
+    if g.pop("writing", False):
+        mirror.endWrite()
+
+@app.route("/mirror/switch-back", methods=["POST"])
+def mirror_switch_back():
+    try:
+        mirror.requestSwitchBack()
+    except mirror.MirrorError as e:
+        return f"<p>{escape(e)}</p>", 409
+    return "", 202
+
+# ---------- login ----------
+
+SESSION_COOKIE = "homeserve_session"
+# everything else needs a login, including any route added later
+PUBLIC_ENDPOINTS = {"login", "static", "favicon"}
+
+@app.before_request
+def _require_login():
+    # SameSite cookies already stop other websites from acting as a logged-in
+    # user; this also covers other sites under the same domain name
+    if request.method not in ("GET", "HEAD", "OPTIONS") and \
+            request.headers.get("Sec-Fetch-Site") in ("cross-site", "same-site"):
+        abort(403, "That request came from another website.")
+    if request.endpoint in PUBLIC_ENDPOINTS:
+        return None
+    g.user = auth.sessionUser(request.cookies.get(SESSION_COOKIE))
+    if g.user:
+        if _changes_files():
+            if not mirror.beginWrite():
+                abort(503, "HomeServe is switching drives. Try again in a few minutes.")
+            g.writing = True
+        return None
+    if request.method == "GET" and "text/html" in request.headers.get("Accept", ""):
+        here = request.full_path if request.query_string else request.path
+        return redirect(url_for("login", next=None if here == "/" else here))
+    # scripts can't do anything with a login page; common.js shows this message
+    return "<p>You've been logged out. Reload the page to log in again.</p>", 401
+
+@app.after_request
+def _security_headers(response):
+    response.headers.setdefault("X-Content-Type-Options", "nosniff")
+    response.headers.setdefault("X-Frame-Options", "SAMEORIGIN")
+    response.headers.setdefault("Referrer-Policy", "same-origin")
+    if request.endpoint not in ("static", "favicon"):
+        # nothing between here and the browser may keep a copy
+        response.headers.setdefault("Cache-Control", "no-store")
+    return response
+
+def _safe_next(target):
+    # only a path on this site: "//evil.com" and "/\\evil.com" lead elsewhere
+    if re.fullmatch(r"/(?![/\\])[^\\\x00-\x20\x7f]*", target):
+        return target
+    return url_for("index")
+
+@app.route("/login", methods=["GET", "POST"])
+def login():
+    target = _safe_next(request.args.get("next", ""))
+    if request.method == "GET":
+        if auth.sessionUser(request.cookies.get(SESSION_COOKIE)):
+            return redirect(target)
+        return render_template("login.html", has_users=bool(auth.listUsers()), username="", error=None)
+
+    username = request.form.get("username", "")
+    try:
+        name, token = auth.logIn(username, request.form.get("password", ""), request.remote_addr)
+    except auth.AuthError as e:
+        # not the username: people type their password there by mistake
+        app.logger.warning("login: refused %s: %s", request.remote_addr, e)
+        page = render_template("login.html", has_users=True, username=username, error=str(e))
+        return page, 429 if isinstance(e, auth.TooManyAttempts) else 401
+    app.logger.info("login: %s from %s", name, request.remote_addr)
+    response = redirect(target, 303)
+    response.set_cookie(SESSION_COOKIE, token, max_age=auth.SESSION_DAYS * 86400,
+                        httponly=True, samesite="Lax", secure=request.is_secure)
+    return response
+
+@app.route("/logout", methods=["POST"])
+def logout():
+    auth.logOut(request.cookies.get(SESSION_COOKIE))
+    response = redirect(url_for("login"), 303)
+    response.delete_cookie(SESSION_COOKIE)
+    return response
+
+def _who():
+    return f"{g.user} ({request.remote_addr})"
 
 def _cleanup(path):
     shutil.rmtree(path, ignore_errors=True)
@@ -263,19 +370,60 @@ def _share_error(e):
 def files_page():
     return render_template("files.html", configured=share.isConfigured())
 
+# how long one request may read photo dates before it reports back
+DATE_SECONDS = 5
+
+class _ReadingDates(Exception):
+    def __init__(self, left, total):
+        self.left, self.total = left, total
+
+def _dates_for_sorting(folder, entries):
+    left = preview.addDates(folder, entries, DATE_SECONDS)
+    if left:
+        raise _ReadingDates(left, len(entries))
+
 @app.route("/files/list", methods=["GET"])
 def files_list():
     args = request.args
+    try:
+        listing = share.listFolder(
+            args.get("path", ""),
+            page=args.get("page", 1, type=int),
+            per_page=args.get("per_page", 50, type=int),
+            sort=args.get("sort", "name"),
+            descending=args.get("order") == "desc",
+            add_dates=_dates_for_sorting,
+        )
+    except _ReadingDates as e:
+        # a big folder's first time. What was read is saved, so the page just
+        # asks again until it's done
+        response = jsonify({"left": e.left, "total": e.total})
+        response.headers["Cache-Control"] = "no-store"
+        return response, 202
+    uploads.addUploaders(listing["entries"])
+    for entry in listing["entries"]:
+        entry["preview"] = None if entry["is_dir"] else preview.previewKind(entry["name"])
+        del entry["mtime_ns"]
+    response = jsonify(listing)
+    response.headers["Cache-Control"] = "no-store"
+    return response
+
+# Dates for the photos on one page of /files/list. Separate, because it may have
+# to open each of them and the list shouldn't wait for that
+@app.route("/files/dates", methods=["GET"])
+def files_dates():
+    args = request.args
+    folder = args.get("path", "")
     listing = share.listFolder(
-        args.get("path", ""),
+        folder,
         page=args.get("page", 1, type=int),
         per_page=args.get("per_page", 50, type=int),
         sort=args.get("sort", "name"),
         descending=args.get("order") == "desc",
+        add_dates=preview.addDates,
     )
-    for entry in listing["entries"]:
-        entry["preview"] = None if entry["is_dir"] else preview.previewKind(entry["name"])
-    response = jsonify(listing)
+    preview.addDates(share.resolveFolder(folder), listing["entries"])
+    response = jsonify({e["name"]: e["taken"] for e in listing["entries"] if e["taken"]})
     response.headers["Cache-Control"] = "no-store"
     return response
 
@@ -331,8 +479,16 @@ def files_thumbnail():
 @app.route("/files/upload", methods=["PUT"])
 def files_upload():
     folder = request.args.get("path", "")
-    name = share.saveUpload(folder, request.args.get("name", ""), request.stream, request.content_length)
-    app.logger.info("file share: %s uploaded %r to %r", request.remote_addr, name, folder)
+
+    def remember_uploader(path):
+        try:
+            uploads.recordUpload(path, g.user)
+        except (sqlite3.Error, OSError):
+            app.logger.exception("couldn't save who uploaded a file")  # not worth losing it over
+
+    name = share.saveUpload(folder, request.args.get("name", ""), request.stream,
+                            request.content_length, remember_uploader)
+    app.logger.info("file share: %s uploaded %r to %r", _who(), name, folder)
     return jsonify({"name": name}), 201
 
 def _json_strings(*keys):
@@ -345,7 +501,7 @@ def _json_strings(*keys):
 def files_rename():
     path, name = _json_strings("path", "name")
     name = share.renameItem(path, name)
-    app.logger.info("file share: %s renamed %r to %r", request.remote_addr, path, name)
+    app.logger.info("file share: %s renamed %r to %r", _who(), path, name)
     return jsonify({"name": name})
 
 @app.route("/files/trash", methods=["GET"])
@@ -361,21 +517,21 @@ def files_trash_list():
 def files_trash():
     path, = _json_strings("path")
     trash_id = share.trashItem(path)
-    app.logger.info("file share: %s trashed %r", request.remote_addr, path)
+    app.logger.info("file share: %s trashed %r", _who(), path)
     return jsonify({"id": trash_id})
 
 @app.route("/files/restore", methods=["PUT"])
 def files_restore():
     trash_id, = _json_strings("id")
     path = share.restoreItem(trash_id)
-    app.logger.info("file share: %s restored %r", request.remote_addr, path)
+    app.logger.info("file share: %s restored %r", _who(), path)
     return jsonify({"path": path})
 
 @app.route("/files/move", methods=["PUT"])
 def files_move():
     path, to = _json_strings("path", "to")
     share.moveItem(path, to)
-    app.logger.info("file share: %s moved %r to %r", request.remote_addr, path, to)
+    app.logger.info("file share: %s moved %r to %r", _who(), path, to)
     return "", 204
 
 @app.route("/files/folder", methods=["PUT"])

@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Log in · HomeServe</title>
+    <link rel="icon" href="{{ url_for('static', filename='assets/homeserve-logo.ico') }}">
+    <link rel="apple-touch-icon" href="{{ url_for('static', filename='assets/homeserve-logo.png') }}">
+    <script src="{{ url_for('static', filename='js/theme.js') }}"></script>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;700;800&display=swap" rel="stylesheet">
+</head>
+<body>
+    <div class="page page-login">
+        <div class="header">
+            <h1>HomeServe</h1>
+            <p class="subtitle">Log in to continue.</p>
+        </div>
+        <div class="card">
+            {% if has_users %}
+            <form method="post">
+                <label class="field"><span>Username</span>
+                    <input type="text" name="username" value="{{ username }}" autocomplete="username" autocapitalize="none" spellcheck="false" required {{ 'autofocus' if not username }}>
+                </label>
+                <label class="field"><span>Password</span>
+                    <input type="password" name="password" autocomplete="current-password" required {{ 'autofocus' if username }}>
+                </label>
+                {% if error %}<p class="dash-status error" role="alert">{{ error }}</p>{% endif %}
+                <input type="submit" value="Log in">
+            </form>
+            {% else %}
+            <p class="subtitle">No accounts yet. In the HomeServe folder on the server, run <code>python manage_users.py add yourname</code>, then reload this page.</p>
+            {% endif %}
+        </div>
+    </div>
+</body>
+</html>

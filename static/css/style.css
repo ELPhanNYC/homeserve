@@ -300,6 +300,7 @@ form {
 }
 
 input[type="text"],
+input[type="password"],
 input[type="file"],
 select {
     background: var(--inset);
@@ -316,6 +317,7 @@ input[type="text"]::placeholder {
 }
 
 input[type="text"]:focus,
+input[type="password"]:focus,
 input[type="file"]:focus,
 select:focus {
     outline: none;
@@ -492,6 +494,16 @@ input[type="submit"]:disabled {
     justify-content: space-between;
     gap: 16px 24px;
     margin-bottom: 40px;
+}
+
+.home-controls {
+    display: flex;
+    align-items: flex-end;
+    gap: 12px;
+}
+
+.page-login {
+    max-width: 440px;
 }
 
 .theme-picker {
@@ -674,6 +686,10 @@ input[type="submit"]:disabled {
 
 .data-table.health-table :is(td.name, .health-status) {
     white-space: normal;
+}
+
+.mirror-back {
+    margin-top: 12px;
 }
 
 .health-status > div {
@@ -1012,7 +1028,7 @@ input[type="submit"]:disabled {
 }
 
 .field select,
-.field input[type="text"] {
+.field input:is([type="text"], [type="password"]) {
     padding: 9px 12px;
 }
 
@@ -1289,11 +1305,22 @@ input[type="submit"]:disabled {
     table-layout: fixed;
 }
 
-.file-table th:nth-child(2) { width: 100px; }
-.file-table th:nth-child(3) { width: 190px; }
+.file-table th.size { width: 90px; }
+.file-table th.date { width: 180px; }
+.file-table th.by { width: 120px; }
+
+.file-table td.by {
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+/* leaves room for the names; the viewer shows it too */
+@media (max-width: 1000px) {
+    .file-table .by { display: none; }
+}
 
 /* the item's ⋮ menu */
-.file-table :is(th, td):nth-child(4) { width: 44px; padding: 0; text-align: center; }
+.file-table :is(th, td):last-child { width: 44px; padding: 0; text-align: center; }
 
 .more {
     padding: 4px 12px;
@@ -1363,7 +1390,7 @@ input[type="submit"]:disabled {
 
 .trash-table th:nth-child(2) { width: 26%; }
 .trash-table th:nth-child(3) { width: 180px; }
-.trash-table :is(th, td):nth-child(4) { width: 96px; }
+.trash-table :is(th, td):last-child { width: 96px; }
 
 .trash-table td.name {
     display: flex;
@@ -1445,6 +1472,16 @@ input[type="submit"]:disabled {
     display: block;
     padding: 9px 12px;
     font-size: 0.9rem;
+}
+
+/* keeps its line while the date loads, so the tiles don't jump */
+.tile-date {
+    display: block;
+    min-height: 1.5em;
+    margin-top: -8px;
+    padding: 0 12px 9px;
+    color: var(--text-muted);
+    font-size: 0.75rem;
 }
 
 .pager {
@@ -1708,10 +1745,13 @@ html:has(.viewer[open]) {
     .drive-bar { gap: 10px; }
     .drive-bar select { flex: 1 1 90px; min-width: 0; }
     .crumbs { order: 5; flex-basis: 60%; }
-    .file-table :is(th, td):nth-child(3) { display: none; }
-    .file-table:not(.trash-table) th:nth-child(2) { width: 80px; }
-    .trash-table :is(th, td):nth-child(2) { display: none; }
+    .file-table :is(.date, .by) { display: none; }
+    .file-table th.size { width: 80px; }
+    .trash-table :is(th, td):is(:nth-child(2), :nth-child(3)) { display: none; }
     .trash-link { order: 6; }
+    /* date and size go below the name, which they'd otherwise squeeze out */
+    .viewer header { flex-wrap: wrap; row-gap: 2px; }
+    .viewer header .card-note { order: 1; flex-basis: 100%; }
     /* arrows sit under the file instead of beside it */
     .viewer-body { padding: 10px 10px 72px; }
     .viewer-nav { top: auto; bottom: 14px; }

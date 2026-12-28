@@ -18,12 +18,13 @@
             <a href="{{ url_for('index') }}" class="back-link">← Back</a>
             <br>
             <h1>Files</h1>
-            <p class="subtitle">Shared storage for everyone on this network.</p>
+            <p class="subtitle">Shared storage for everyone with a login.</p>
         </div>
 
         {% if configured %}
         <section class="card share" id="share"
                  data-list="{{ url_for('files_list') }}"
+                 data-dates="{{ url_for('files_dates') }}"
                  data-download="{{ url_for('files_download') }}"
                  data-preview="{{ url_for('files_preview') }}"
                  data-thumbnail="{{ url_for('files_thumbnail') }}"
@@ -48,6 +49,8 @@
                     <option value="name-desc">Name Z–A</option>
                     <option value="modified-desc">Newest first</option>
                     <option value="modified-asc">Oldest first</option>
+                    <option value="taken-desc">Date taken, newest</option>
+                    <option value="taken-asc">Date taken, oldest</option>
                     <option value="size-desc">Largest first</option>
                     <option value="size-asc">Smallest first</option>
                 </select>

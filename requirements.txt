@@ -1,5 +1,4 @@
 flask
-flask_cors
 yt-dlp
 pillow
 pillow_heif

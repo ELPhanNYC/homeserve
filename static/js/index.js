@@ -447,6 +447,51 @@ function renderDriveHealth(m) {
     }).join('');
 }
 
+function renderMirror(m) {
+    const mirror = m.mirror;
+    $('mirror-card').hidden = !mirror;
+    if (!mirror) return;
+    const { running, pending, switching, error, last_success: last, on_mirror: onMirror, main_back: mainBack } = mirror;
+    const lines = [];
+    let badge;
+    if (onMirror) {
+        badge = { css: 'crit', label: 'Running from the mirror' };
+        if (!mainBack) {
+            lines.push('The main drive is offline, so HomeServe is using the mirror drive. New files are stored on that drive only.',
+                'Reconnect the main drive, or put an empty one in its place.');
+        } else {
+            badge.css = 'warn';
+            if (error) lines.push(error);
+            lines.push(last == null ? 'The main drive is back. Changes are being copied to it.'
+                : `The main drive is back and was last updated ${formatAge(last)}. If it dropped out for no clear reason, check its health before switching back.`);
+        }
+    } else {
+        badge = error ? { css: 'crit', label: 'Not syncing' }
+            : last == null ? { css: 'warn', label: 'First copy running' } : { css: 'ok', label: 'Up to date' };
+        if (error) lines.push(error);
+        lines.push(last == null ? 'There is no complete second copy of the shared files yet.'
+            : `Shared files were last copied to the second drive ${formatAge(last)}.`);
+    }
+    $('mirror-note').textContent = switching ? 'Switching back…' : running ? 'Syncing…'
+        : pending ? 'New changes will be copied in about a minute' : '';
+    $('mirror-status').innerHTML = `<span class="badge ${badge.css}">${badge.label}</span>
+        ${lines.map((l) => `<div>${esc(l)}</div>`).join('')}`;
+    $('mirror-back').hidden = !(onMirror && mainBack && last != null);
+    $('mirror-back').disabled = switching;
+}
+
+$('mirror-back').addEventListener('click', async () => {
+    if (!confirm('Switch back to the main drive? Uploads and other changes are refused until it is done, usually a few minutes at most.')) return;
+    $('mirror-back').disabled = true;
+    try {
+        const res = await fetch($('mirror-back').dataset.url, { method: 'POST' });
+        if (!res.ok) throw new Error(`Request failed (${res.status})`);
+    } catch (err) {
+        alert(`Couldn't switch back: ${err.message}`);
+    }
+    poll();
+});
+
 function renderNetwork(m) {
     // counters are cumulative, so throughput is the delta since the last poll
     if (lastNet) {
@@ -502,6 +547,7 @@ function redraw(m) {
     renderProcesses(m);
     renderDisks(m);
     renderDriveHealth(m);
+    renderMirror(m);
 }
 
 function render(m) {
@@ -515,6 +561,7 @@ async function poll() {
     const status = $('dash-status');
     try {
         const res = await fetch(dash.dataset.src, { cache: 'no-store' });
+        if (res.status === 401) location.reload(); // logged out: leads to the login page
         if (!res.ok) throw new Error(`Request failed (${res.status})`);
         latest = await res.json();
         render(latest);

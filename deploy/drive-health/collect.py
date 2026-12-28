@@ -21,7 +21,7 @@ OUTPUT = os.path.join(os.environ.get("STATE_DIRECTORY", "/var/lib/homeserve"), "
 ASLEEP = 3
 # RAM disks, loop devices and the like, which have no hardware to check
 VIRTUAL = ("loop", "ram", "zram", "nbd", "md", "dm-", "sr", "fd")
-# The home page has no login, so serial numbers are left out
+# The home page doesn't show serial numbers, so they're left out
 KEEP = ("model_name", "scsi_model_name", "device", "user_capacity", "rotation_rate",
         "smart_support", "smart_status", "temperature", "power_on_time",
         "ata_smart_attributes", "nvme_smart_health_information_log",
