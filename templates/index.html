@@ -8,10 +8,11 @@
     <link rel="apple-touch-icon" href="{{ url_for('static', filename='assets/homeserve-logo.png') }}">
     <script src="{{ url_for('static', filename='js/theme.js') }}"></script>
     <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/styles.css') }}">
     <script src="{{ url_for('static', filename='js/index.js') }}" defer></script>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;700;800&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;700;800&family=Press+Start+2P&family=VT323&display=swap" rel="stylesheet">
 </head>
 <body>
     <div class="page page-home">
@@ -21,6 +22,16 @@
                 <p class="subtitle">Local collection of web tools</p>
             </div>
             <div class="home-controls">
+            <label class="field theme-picker">
+                <span>Style</span>
+                <select id="style-select">
+                    <option value="modern">Modern</option>
+                    <option value="retro">Retro desktop</option>
+                    <option value="terminal">Terminal</option>
+                    <option value="pixel">Pixel</option>
+                    <option value="brutalist">Brutalist</option>
+                </select>
+            </label>
             <label class="field theme-picker">
                 <span>Theme</span>
                 <select id="theme-select">
@@ -32,6 +43,11 @@
                     <option value="navy">Dark blue</option>
                     <option value="black">Black</option>
                     <option value="light">Light</option>
+                    <option value="classic">Classic gray</option>
+                    <option value="phosphor">Phosphor</option>
+                    <option value="amber">Amber</option>
+                    <option value="arcade">Arcade</option>
+                    <option value="pop">Pop</option>
                 </select>
             </label>
             <form method="post" action="{{ url_for('logout') }}">

@@ -1,0 +1,479 @@
+/* UI styles: shape, borders, type and buttons, while the colors still come from
+   the theme. Loaded after style.css, which on its own is the "modern" style; for
+   any other, theme.js sets data-style on <html>. To add one, write a block here,
+   add it to STYLES in static/js/theme.js and an <option> to the picker in
+   templates/index.html. */
+
+/* ---------- color themes made for these styles (they work with any) ---------- */
+
+[data-theme="classic"] {
+    color-scheme: light;
+    --bg: #ffffff;
+    --panel: #c0c0c0;
+    --panel-hover: #d0d0d0;
+    --backdrop: #008080;
+    --overlay: #000;
+    --text: #000000;
+    --text-muted: #404040;
+    --accent: #000080;
+    --accent-hover: #0000a8;
+    --accent2: #004a8f;
+    --accent3: #8b0a3d;
+    --warn-text: #653c00;
+    --crit-text: #960000;
+    --chart-cpu: #3a2fd0;
+    --chart-mem: #00757f;
+    --chart-disk: #7d0a3c;
+    --chart-warn: #8f5200;
+    --chart-crit: #b00000;
+}
+
+[data-theme="phosphor"] {
+    --bg: #020803;
+    --panel: #07140a;
+    --panel-hover: #0f2a15;
+    --text: #7dffa0;
+    --text-muted: #3fb865;
+    --accent: #33ff66;
+    --accent-hover: #a0ffb9;
+    --accent2: #b8ff5c;
+    --accent3: #ffb454;
+    --on-accent: #020803;
+    --chart-cpu: #16a34a;
+    --chart-mem: #8b5cf6;
+    --chart-disk: #0891b2;
+}
+
+[data-theme="amber"] {
+    --bg: #0b0600;
+    --panel: #1a1002;
+    --panel-hover: #302006;
+    --text: #ffc966;
+    --text-muted: #c48f3c;
+    --accent: #ffb000;
+    --accent-hover: #ffd27a;
+    --accent2: #ff9d5c;
+    --accent3: #ff8fa3;
+    --on-accent: #0b0600;
+    --chart-cpu: #db2777;
+    --chart-mem: #0891b2;
+    --chart-disk: #8b5cf6;
+}
+
+[data-theme="arcade"] {
+    --bg: #12082b;
+    --panel: #1f1147;
+    --panel-hover: #321c6b;
+    --text: #ffffff;
+    --text-muted: #b9a8e8;
+    --accent: #ffd23f;
+    --accent-hover: #ffe58a;
+    --accent2: #3ee8ff;
+    --accent3: #ff85cc;
+    --on-accent: #12082b;
+    --chart-cpu: #8b5cf6;
+    --chart-mem: #0891b2;
+    --chart-disk: #db2777;
+}
+
+[data-theme="pop"] {
+    color-scheme: light;
+    --bg: #fff3d1;
+    --panel: #ffffff;
+    --panel-hover: #ffe680;
+    --overlay: #000;
+    --text: #111111;
+    --text-muted: #4a4a4a;
+    --accent: #cf310a;
+    --accent-hover: #a32406;
+    --accent2: #1d4ed8;
+    --accent3: #a21379;
+    --warn-text: #8a4000;
+    --crit-text: #b00020;
+    --chart-cpu: #7c3aed;
+    --chart-mem: #0891b2;
+    --chart-disk: #db2777;
+    --chart-warn: #d97706;
+    --chart-crit: #dc2626;
+}
+
+/* ---------- shared by every style except modern ---------- */
+
+[data-style] {
+    --surface: var(--panel);
+    --surface-hover: var(--panel-hover);
+    --inset: var(--bg);
+    --radius: 0;
+}
+
+/* square corners everywhere; the spinner has to stay round */
+[data-style] *:not(.spinner) {
+    border-radius: 0;
+}
+
+[data-style] body {
+    background: var(--backdrop, var(--bg));
+    animation: none;
+}
+
+/* browsers don't pass the page font on to these */
+[data-style] :is(input, select, button) {
+    font-family: inherit;
+}
+
+[data-style] :is(.card, .tool-list a) {
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+}
+
+[data-style] h1 {
+    background: none;
+    color: var(--accent);
+}
+
+[data-style] :is(input[type="submit"], .new-button) {
+    background: var(--accent);
+}
+
+/* these styles use shadows as borders, so focus gets an outline instead */
+[data-style] :is(input, select, .log-view):focus {
+    outline: 2px solid var(--accent);
+    outline-offset: 1px;
+}
+
+/* ---------- retro: a 90s desktop, each page a window ---------- */
+
+[data-style="retro"] {
+    --edge-light: light-dark(#fff, color-mix(in srgb, var(--panel), #fff 32%));
+    --edge-dark: light-dark(#808080, color-mix(in srgb, var(--panel), #000 50%));
+    --edge-black: light-dark(#000, color-mix(in srgb, var(--panel), #000 85%));
+    --raised: inset -1px -1px var(--edge-black), inset 1px 1px var(--edge-light), inset -2px -2px var(--edge-dark);
+    --sunken: inset -1px -1px var(--edge-light), inset 1px 1px var(--edge-dark), inset -2px -2px var(--panel), inset 2px 2px var(--edge-black);
+    --border: var(--edge-dark);
+}
+
+[data-style="retro"] body {
+    padding: 24px 12px;
+    font-family: Tahoma, "MS Sans Serif", Geneva, Verdana, sans-serif;
+}
+
+[data-style="retro"] .page {
+    padding: 20px;
+    background: var(--panel);
+    box-shadow: var(--raised);
+}
+
+/* the page's heading is the window's title bar */
+[data-style="retro"] :is(.header, .home-head) {
+    margin: -17px -17px 20px;
+    padding: 10px 14px;
+    background: linear-gradient(90deg, var(--accent), var(--accent2));
+}
+
+[data-style="retro"] :is(.header, .home-head) :is(h1, .subtitle, .field > span) {
+    color: var(--on-accent);
+}
+
+[data-style="retro"] :is(h1, .dash-title) {
+    font-family: inherit;
+    font-size: 1.4rem;
+    letter-spacing: 0;
+}
+
+[data-style="retro"] h1 {
+    margin-bottom: 2px;
+}
+
+[data-style="retro"] .subtitle {
+    font-size: 0.85rem;
+}
+
+[data-style="retro"] :is(.card, .tool-list li a, .menu-items, .upload-panel, .toast, .chart-tooltip) {
+    border: none;
+    background: var(--panel);
+    box-shadow: var(--raised);
+}
+
+[data-style="retro"] .tool-list a:hover {
+    background: var(--panel-hover);
+    transform: none;
+}
+
+[data-style="retro"] :is(input[type="submit"], .secondary-button, .new-button, .trash-link, .back-link, .viewer-nav) {
+    border: none;
+    background: var(--panel);
+    box-shadow: var(--raised);
+    color: var(--text);
+}
+
+[data-style="retro"] .back-link {
+    padding: 4px 10px;
+    font-size: 0.75rem;
+}
+
+[data-style="retro"] :is(input[type="submit"], .secondary-button, .new-button, .trash-link, .back-link):hover {
+    background: var(--panel-hover);
+    filter: none;
+    transform: none;
+}
+
+[data-style="retro"] :is(input[type="submit"], .secondary-button, .new-button, .trash-link, .back-link, .viewer-nav, .tool-list a):active,
+[data-style="retro"] .view-toggle button[aria-pressed="true"] {
+    box-shadow: var(--sunken);
+}
+
+[data-style="retro"] :is(input[type="text"], input[type="password"], input[type="file"], select, .log-view, .stat-pair div, .viewer-body pre, .camera-frame) {
+    border: none;
+    background: var(--inset);
+    box-shadow: var(--sunken);
+}
+
+/* menus light up in the highlight color */
+[data-style="retro"] .menu-items button:hover {
+    background: var(--accent);
+    color: var(--on-accent);
+}
+
+[data-style="retro"] .upload-panel header {
+    margin: 3px 3px 8px;
+    padding: 4px 4px 4px 10px;
+    background: linear-gradient(90deg, var(--accent), var(--accent2));
+    color: var(--on-accent);
+}
+
+/* ---------- terminal: monospace, thin lines, scanlines ---------- */
+
+[data-style="terminal"] {
+    --border: color-mix(in srgb, var(--accent) 38%, var(--panel));
+}
+
+[data-style="terminal"] body {
+    font-family: ui-monospace, "Cascadia Mono", Consolas, Menlo, monospace;
+    font-size: 0.95rem;
+}
+
+[data-style="terminal"] body::after {
+    content: "";
+    position: fixed;
+    z-index: 20;
+    inset: 0;
+    pointer-events: none;
+    background: repeating-linear-gradient(transparent 0 2px, color-mix(in srgb, var(--bg) 22%, transparent) 2px 4px);
+}
+
+[data-style="terminal"] :is(h1, .dash-title) {
+    font-family: VT323, ui-monospace, Consolas, monospace;
+    font-weight: 400;
+    letter-spacing: 0;
+}
+
+[data-style="terminal"] h1 {
+    font-size: 3.2rem;
+    line-height: 1;
+    text-shadow: 0 0 12px color-mix(in srgb, var(--accent) 55%, transparent);
+}
+
+/* the text after the slash is what screen readers say: nothing */
+[data-style="terminal"] h1::before {
+    content: "> " / "";
+}
+
+[data-style="terminal"] h1::after {
+    content: "\2588" / "";
+    margin-left: 6px;
+    animation: blink 1.1s steps(1) infinite;
+}
+
+@keyframes blink {
+    50% { opacity: 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    [data-style="terminal"] h1::after { animation: none; }
+}
+
+[data-style="terminal"] .card-head h3::before {
+    content: "# " / "";
+    color: var(--text-muted);
+}
+
+[data-style="terminal"] :is(.card, .tool-list li a, .menu-items, .upload-panel, .toast, .chart-tooltip) {
+    border: 1px solid var(--border);
+    box-shadow: none;
+}
+
+[data-style="terminal"] .tool-list li a {
+    justify-content: flex-start;
+    font-weight: 400;
+}
+
+[data-style="terminal"] .tool-list a::before {
+    content: "$" / "";
+    color: var(--text-muted);
+}
+
+[data-style="terminal"] .tool-list a::after {
+    content: none;
+}
+
+[data-style="terminal"] :is(input[type="submit"], .new-button) {
+    border: 1px solid var(--accent);
+    background: transparent;
+    color: var(--accent);
+}
+
+/* hovering swaps text and background */
+[data-style="terminal"] :is(.tool-list a, input[type="submit"], .new-button, .secondary-button, .trash-link, .menu-items button):hover,
+[data-style="terminal"] .tool-list a:hover::before {
+    background: var(--accent);
+    color: var(--on-accent);
+    filter: none;
+    transform: none;
+}
+
+/* ---------- pixel: an 8-bit game menu ---------- */
+
+/* VT323 is a small face; this scales all the text, since it's sized in rem */
+[data-style="pixel"] {
+    font-size: 19px;
+    --edge: color-mix(in srgb, var(--text) 80%, var(--panel));
+    --border: color-mix(in srgb, var(--text) 30%, var(--panel));
+    /* four offset copies leave the corners out, which reads as pixel-rounded */
+    --frame: 0 -3px var(--edge), 0 3px var(--edge), -3px 0 var(--edge), 3px 0 var(--edge);
+}
+
+[data-style="pixel"] body {
+    font-family: VT323, ui-monospace, Consolas, monospace;
+    line-height: 1.3;
+    background:
+        conic-gradient(var(--grid) 25%, transparent 0 50%, var(--grid) 0 75%, transparent 0) 0 0 / 32px 32px
+        var(--backdrop, var(--bg));
+    --grid: color-mix(in srgb, var(--panel) 45%, transparent);
+}
+
+[data-style="pixel"] :is(h1, .dash-title) {
+    font-family: "Press Start 2P", VT323, monospace;
+    font-weight: 400;
+    letter-spacing: 0;
+    line-height: 1.4;
+}
+
+[data-style="pixel"] h1 {
+    font-size: clamp(1.1rem, 5vw, 1.7rem);
+    text-shadow: 3px 3px color-mix(in srgb, var(--accent) 35%, var(--bg));
+}
+
+[data-style="pixel"] .dash-title {
+    font-size: 1.1rem;
+}
+
+[data-style="pixel"] :is(.card, .tool-list li a, .menu-items, .upload-panel, .toast, .chart-tooltip) {
+    border: none;
+    box-shadow: var(--frame);
+}
+
+[data-style="pixel"] .tool-list a:hover {
+    --edge: var(--accent);
+    background: var(--panel-hover);
+    transform: none;
+}
+
+[data-style="pixel"] .tool-list a::after {
+    content: "\25B6" / "";
+}
+
+[data-style="pixel"] :is(input[type="submit"], .new-button, .secondary-button, .trash-link) {
+    border: none;
+    box-shadow: var(--frame), inset 0 -4px rgba(0, 0, 0, 0.3);
+    font-weight: 400;
+}
+
+[data-style="pixel"] :is(.secondary-button, .trash-link) {
+    background: var(--panel-hover);
+}
+
+[data-style="pixel"] :is(input[type="submit"], .new-button, .secondary-button, .trash-link):hover {
+    --edge: var(--accent);
+    transform: none;
+}
+
+[data-style="pixel"] :is(input[type="submit"], .new-button, .secondary-button, .trash-link):active {
+    box-shadow: var(--frame), inset 0 4px rgba(0, 0, 0, 0.3);
+}
+
+[data-style="pixel"] :is(input[type="text"], input[type="password"], input[type="file"], select) {
+    border-width: 3px;
+}
+
+[data-style="pixel"] .chart .tick {
+    font-size: 14px;
+}
+
+[data-style="pixel"] .spinner {
+    animation-timing-function: steps(8);
+}
+
+/* ---------- brutalist: thick outlines, hard shadows, flat color ---------- */
+
+[data-style="brutalist"] {
+    --line: light-dark(#000, var(--text));
+    --border: var(--line);
+}
+
+[data-style="brutalist"] body {
+    font-family: "Helvetica Neue", Arial, sans-serif;
+}
+
+[data-style="brutalist"] :is(h1, .dash-title) {
+    font-family: "Arial Black", "Helvetica Neue", Arial, sans-serif;
+    font-weight: 900;
+    letter-spacing: -0.04em;
+    text-transform: uppercase;
+}
+
+[data-style="brutalist"] h1 {
+    padding: 4px 12px;
+    border: 3px solid var(--line);
+    background: var(--accent);
+    box-shadow: 5px 5px var(--line);
+    color: var(--on-accent);
+    font-size: clamp(1.5rem, 7vw, 2.5rem);
+    margin-bottom: 16px;
+}
+
+[data-style="brutalist"] :is(.card, .tool-list li a, .menu-items, .upload-panel, .toast, .chart-tooltip) {
+    border: 3px solid var(--line);
+    box-shadow: 5px 5px var(--line);
+}
+
+[data-style="brutalist"] .tool-list li a {
+    font-weight: 800;
+}
+
+[data-style="brutalist"] .tool-list a:hover {
+    background: var(--panel-hover);
+}
+
+[data-style="brutalist"] :is(input[type="submit"], .new-button, .secondary-button, .trash-link) {
+    border: 2px solid var(--line);
+    box-shadow: 3px 3px var(--line);
+    font-weight: 800;
+}
+
+[data-style="brutalist"] :is(.secondary-button, .trash-link) {
+    background: var(--panel);
+}
+
+[data-style="brutalist"] :is(.secondary-button, .trash-link):hover {
+    background: var(--panel-hover);
+}
+
+/* pressing pushes the button onto its shadow */
+[data-style="brutalist"] :is(input[type="submit"], .new-button, .secondary-button, .trash-link, .tool-list a):active {
+    box-shadow: none;
+    transform: translate(3px, 3px);
+}
+
+[data-style="brutalist"] :is(input[type="text"], input[type="password"], input[type="file"], select) {
+    border-width: 2px;
+}

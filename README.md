@@ -75,10 +75,11 @@ HomeServe/
 │   └── cameras.html            # Camera grid page
 ├── static/
 │   ├── css/
-│   │   └── style.css           # Shared stylesheet
+│   │   ├── style.css           # Shared stylesheet, the "modern" style and color themes
+│   │   └── styles.css          # The other UI styles (retro, terminal, pixel, brutalist)
 │   └── js/
 │       ├── index.js
-│       ├── theme.js            # Applies the saved color theme
+│       ├── theme.js            # Applies the saved style and color theme
 │       ├── audio-converter.js
 │       ├── format-image.js
 │       └── cameras.js          # Stream reconnect / fullscreen / tab-hidden handling
@@ -212,9 +213,11 @@ Reading SMART data needs root, so the app doesn't do it. The installer adds a sy
   sudo systemctl daemon-reload
   ```
 
-## Themes
+## Styles and themes
 
-Pick a color theme from the menu at the top right of the home page. It applies to every page and is remembered per browser. Palettes are the `[data-theme="…"]` blocks at the top of `static/css/style.css`.
+Pick a style (Modern, Retro desktop, Terminal, Pixel or Brutalist) and a color theme from the menus at the top right of the home page. They apply to every page and are remembered per browser. Any style works with any theme: each one starts with a matching theme, and remembers its own if you change it.
+
+Palettes are the `[data-theme="…"]` blocks at the top of `static/css/style.css` and `static/css/styles.css`. Styles are the `[data-style="…"]` blocks in `static/css/styles.css`; the comment at the top says how to add one.
 
 ## Files
 
