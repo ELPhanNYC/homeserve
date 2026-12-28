@@ -85,6 +85,7 @@
         <div class="menu-items item-menu" id="item-menu" popover>
             <button type="button" id="menu-open"></button>
             <button type="button" id="menu-download">Download</button>
+            {% if chat %}<button type="button" id="menu-summarize" data-url="{{ url_for('chat_page') }}">Summarize</button>{% endif %}
             <button type="button" id="menu-rename">Rename</button>
             <button type="button" id="menu-trash">Move to trash</button>
         </div>

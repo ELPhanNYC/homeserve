@@ -117,7 +117,7 @@
 }
 
 /* browsers don't pass the page font on to these */
-[data-style] :is(input, select, button) {
+[data-style] :is(input, select, button, textarea) {
     font-family: inherit;
 }
 
@@ -136,7 +136,7 @@
 }
 
 /* these styles use shadows as borders, so focus gets an outline instead */
-[data-style] :is(input, select, .log-view):focus {
+[data-style] :is(input, select, textarea, .log-view):focus {
     outline: 2px solid var(--accent);
     outline-offset: 1px;
 }
@@ -222,7 +222,7 @@
     box-shadow: var(--sunken);
 }
 
-[data-style="retro"] :is(input[type="text"], input[type="password"], input[type="file"], select, .log-view, .stat-pair div, .viewer-body pre, .camera-frame) {
+[data-style="retro"] :is(input[type="text"], input[type="password"], input[type="file"], select, textarea, .log-view, .stat-pair div, .viewer-body pre, .camera-frame) {
     border: none;
     background: var(--inset);
     box-shadow: var(--sunken);
@@ -401,7 +401,7 @@
     box-shadow: var(--frame), inset 0 4px rgba(0, 0, 0, 0.3);
 }
 
-[data-style="pixel"] :is(input[type="text"], input[type="password"], input[type="file"], select) {
+[data-style="pixel"] :is(input[type="text"], input[type="password"], input[type="file"], select, textarea) {
     border-width: 3px;
 }
 

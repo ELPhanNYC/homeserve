@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Assistant</title>
+    <link rel="icon" href="{{ url_for('static', filename='assets/homeserve-logo.ico') }}">
+    <link rel="apple-touch-icon" href="{{ url_for('static', filename='assets/homeserve-logo.png') }}">
+    <script src="{{ url_for('static', filename='js/theme.js') }}"></script>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/styles.css') }}">
+    <script src="{{ url_for('static', filename='js/common.js') }}" defer></script>
+    <script src="{{ url_for('static', filename='js/chat.js') }}" defer></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;700;800&family=Press+Start+2P&family=VT323&display=swap" rel="stylesheet">
+</head>
+<body>
+    <div class="page page-chat">
+        <div class="header">
+            <a href="{{ url_for('index') }}" class="back-link">← Back</a>
+            <br>
+            <h1>Assistant</h1>
+            <p class="subtitle">Runs on this server, and can be wrong: check anything important. The conversation is gone when you leave the page.</p>
+        </div>
+
+        <div class="chat-log" id="chat-log"></div>
+
+        <form class="card chat-form" id="chat-form"
+              data-message="{{ url_for('chat_message') }}"
+              data-summarize="{{ url_for('chat_summarize') }}">
+            <textarea id="chat-input" aria-label="Message" placeholder="Ask something, or paste a text to summarize" autofocus></textarea>
+            <div class="chat-actions">
+                <input type="submit" id="chat-send" value="Send">
+                <button type="button" class="secondary-button" id="chat-summarize">Summarize text</button>
+                <button type="button" class="secondary-button" id="chat-stop" hidden>Stop</button>
+                <button type="button" class="secondary-button" id="chat-new" hidden>New chat</button>
+            </div>
+            <p class="dash-status" id="chat-status" role="status" aria-live="polite"></p>
+        </form>
+    </div>
+</body>
+</html>

@@ -1762,3 +1762,91 @@ html:has(.viewer[open]) {
     /* clear of the upload panel, which is nearly full width here */
     .toast { bottom: auto; top: 16px; }
 }
+
+/* Assistant */
+.page-chat {
+    max-width: 820px;
+}
+
+.chat-log {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    margin-bottom: 20px;
+}
+
+.chat-log:empty {
+    display: none;
+}
+
+.chat-message {
+    max-width: 88%;
+    padding: 12px 16px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+}
+
+.chat-message.user {
+    align-self: flex-end;
+    background: var(--surface-hover);
+    border-color: var(--accent);
+}
+
+.chat-text {
+    margin: 0;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}
+
+.chat-note {
+    margin: 6px 0 0;
+    color: var(--text-muted);
+    font-size: 0.8rem;
+}
+
+.chat-note.error {
+    color: var(--crit-text);
+}
+
+:is(.chat-text, .chat-note):empty {
+    display: none;
+}
+
+.chat-form textarea {
+    width: 100%;
+    min-height: 96px;
+    padding: 12px 14px;
+    resize: vertical;
+    background: var(--inset);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    color: var(--text);
+    font: inherit;
+    font-size: 0.95rem;
+}
+
+.chat-form textarea:focus {
+    outline: none;
+    border-color: var(--accent);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 20%, transparent);
+}
+
+.chat-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+}
+
+.chat-actions input[type="submit"] {
+    min-width: 100px;
+}
+
+.chat-actions :disabled {
+    opacity: 0.6;
+    cursor: default;
+}
+
+.chat-actions #chat-new {
+    margin-left: auto;
+}

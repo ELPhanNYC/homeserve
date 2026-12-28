@@ -23,6 +23,7 @@ import services.file_preview as preview
 import services.auth as auth
 import services.mirror as mirror
 import services.uploads as uploads
+import services.chat as chat
 
 # NSSM may start us from a different cwd, so load .env from next to this file
 load_dotenv(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".env"))
@@ -209,7 +210,7 @@ def favicon():
 
 @app.route("/", methods=["GET"])
 def index():
-    return render_template("index.html")
+    return render_template("index.html", chat=chat.isConfigured())
 
 @app.route("/metrics", methods=["GET"])
 def system_metrics():
@@ -375,7 +376,8 @@ def _share_error(e):
 
 @app.route("/files", methods=["GET"])
 def files_page():
-    return render_template("files.html", configured=share.isConfigured())
+    return render_template("files.html", configured=share.isConfigured(),
+                           chat=chat.isConfigured())
 
 # how long one request may read photo dates before it reports back
 DATE_SECONDS = 5
@@ -545,6 +547,49 @@ def files_move():
 def files_folder():
     path, name = _json_strings("path", "name")
     return jsonify({"name": share.makeFolder(path, name)}), 201
+
+# ---------- assistant ----------
+
+MAX_CHAT_BODY = 512 * 1024
+
+@app.errorhandler(chat.ChatError)
+def _chat_error(e):
+    return f"<p>{escape(e.message)}</p>", e.status
+
+def _require_chat():
+    # without OLLAMA_MODEL the feature doesn't exist
+    if not chat.isConfigured():
+        abort(404)
+
+def _chat_json():
+    _require_chat()
+    request.max_content_length = MAX_CHAT_BODY
+    data = request.get_json()
+    if not isinstance(data, dict):
+        abort(400, "Expected a JSON object.")
+    return data
+
+def _stream(reply):
+    # nginx would otherwise hold the text back until the answer is complete
+    return Response(reply, mimetype="application/x-ndjson", headers={"X-Accel-Buffering": "no"})
+
+@app.route("/chat", methods=["GET"])
+def chat_page():
+    _require_chat()
+    return render_template("chat.html")
+
+@app.route("/chat/message", methods=["POST"])
+def chat_message():
+    data = _chat_json()
+    return _stream(chat.reply(data.get("messages"), app.logger, _who()))
+
+@app.route("/chat/summarize", methods=["POST"])
+def chat_summarize():
+    data = _chat_json()
+    if "path" in data:
+        path = share.resolveFile(str(data["path"] or ""))
+        return _stream(chat.summarizeFile(path, app.logger, _who()))
+    return _stream(chat.summarizeText(data.get("text"), app.logger, _who()))
 
 @app.route("/logs", methods=["GET"])
 def logs_page():

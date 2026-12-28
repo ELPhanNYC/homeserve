@@ -1,146 +1,163 @@
+<img src="static/assets/homeserve-logo.png" alt="" width="96">
+
 # HomeServe
 
----
+A self-hosted home server in one small web app: shared files, cameras, system monitoring and a few everyday tools, from any browser on your network.
 
-A collection of tools to be hosted on a local Raspberry Pi or Desktop.
+It's a Flask app for a Raspberry Pi, an old desktop or any other computer that stays on. There's no build step and no separate database or queue to run, and everything sits behind a login. Features that need extra setup stay off until you configure them.
+
+## Contents
+
+- [Features](#features)
+- [Quick start](#quick-start)
+- [Running it for real](#running-it-for-real)
+- [Configuration](#configuration)
+- [Design](#design)
+- [Security](#security): [accounts](#accounts), [putting it on the internet](#putting-it-on-the-internet)
+- Feature guides: [home page](#home-page), [files](#files), [storage mirror](#storage-mirror), [cameras](#cameras), [assistant](#assistant), [converters and passwords](#converters-and-passwords), [logs](#logs)
+- [Maintenance](#maintenance): [updating](#updating), [backups](#backups), [troubleshooting](#troubleshooting)
+- [Development](#development)
 
 ## Features
 
-- **Audio Converter** — Convert a single YouTube URL, or bulk-convert a list of URLs from a `.txt` file, to MP3.
-- **Image Formatter** — Upload one or more images and batch-convert them to a chosen format (PNG, JPG, WEBP, BMP, HEIC).
-- **Files** — Store and retrieve files on the server from any device on your network.
-- **Cameras** — Live view of RTSP/RTSPS cameras (e.g. UniFi Protect) in the browser, no plugins or app needed.
+| | What it does | Needs |
+|---|---|---|
+| **Home page** | Live CPU, memory, disk, network and process figures, plus temperatures | Temperatures: Linux |
+| **Drive health** | Health, wear and age of each drive, from its SMART data | Linux with systemd, smartmontools |
+| **Files** | Shared folder with uploads, previews, photo thumbnails and a trash | `SHARE_DIR` |
+| **Storage mirror** | Copies the shared folder to a second drive, and switches to it if the first one fails | Linux, rsync, a second drive |
+| **Cameras** | Live view of RTSP/RTSPS cameras, such as UniFi Protect | ffmpeg |
+| **Assistant** | Chat with a local AI model and summarize files | Ollama |
+| **Audio converter** | YouTube links to tagged MP3s, one at a time or from a list | ffmpeg, Deno |
+| **Image formatter** | Converts batches of images between PNG, JPG, WEBP, BMP and HEIC | |
+| **Password generator** | Random characters or words, made in the browser | |
+| **Log viewer** | Filter and search the app's own logs | |
 
-## Requirements
+Five styles and thirteen color themes apply to every page.
 
-- Python 3.11+
-- ffmpeg
-- Deno (JS runtime required by yt-dlp)
+## Quick start
 
-**NOTE**: Be sure to install ffmpeg on project init.
+You need Python 3.11 or newer. ffmpeg is for cameras and the audio converter; [Deno](https://deno.com) is for the audio converter only.
 
-```Shell
-brew install ffmpeg
-```
+1. Install ffmpeg and Deno:
 
-```Shell
-sudo apt install ffmpeg
-```
+   | System | ffmpeg | Deno |
+   |---|---|---|
+   | Debian, Ubuntu, Raspberry Pi OS | `sudo apt install ffmpeg` | `curl -fsSL https://deno.land/install.sh \| sh` |
+   | macOS | `brew install ffmpeg` | `brew install deno` |
+   | Windows | `winget install ffmpeg` | `winget install --id=DenoLand.Deno` |
 
-```PowerShell
-winget install ffmpeg
-```
-
-**NOTE**: Ensure that Deno JS runtime is installed on project init.
-
-```Shell
-curl -fsSL https://deno.land/install.sh | sh
-```
-
-```PowerShell
-irm https://deno.land/install.ps1 | iex
-```
-
-```PowerShell
-winget install --id=DenoLand.Deno
-```
-
-## Project Layout
-
-```
-HomeServe/
-├── main.py                     # Flask app entry point / route definitions
-├── manage_users.py             # Adds and removes accounts (run on the server)
-├── requirements.txt            # Python dependencies
-├── .env.example                # Template for camera settings (copy to .env)
-├── deploy/
-│   └── drive-health/           # Root-owned timer that reads drive health (Linux)
-├── services/
-│   ├── auth.py                 # Accounts, logins and the login limit
-│   ├── db.py                   # The SQLite file and its tables
-│   ├── uploads.py              # Remembers who uploaded each file
-│   ├── mirror.py               # Copies the shared folder to a second drive (rsync)
-│   ├── audio_converter.py      # YouTube -> MP3 conversion logic (yt-dlp)
-│   ├── image_formatter.py      # Image format conversion logic
-│   ├── drive_health.py         # Judges the saved drive health data
-│   ├── file_preview.py         # What can be previewed, and HEIC/TIFF conversion
-│   ├── file_share.py           # Shared folder: listing, uploads, path checks
-│   ├── rtsp_config.py          # Builds camera URLs from RTSP_* env vars
-│   └── camera_stream.py        # RTSP -> MJPEG relay (one ffmpeg per camera)
-├── templates/
-│   ├── index.html              # Home page / tool directory
-│   ├── login.html              # Login page
-│   ├── audio-converter.html    # Audio converter page
-│   ├── format-image.html       # Image formatter page
-│   └── cameras.html            # Camera grid page
-├── static/
-│   ├── css/
-│   │   ├── style.css           # Shared stylesheet, the "modern" style and color themes
-│   │   └── styles.css          # The other UI styles (retro, terminal, pixel, brutalist)
-│   └── js/
-│       ├── index.js
-│       ├── theme.js            # Applies the saved style and color theme
-│       ├── audio-converter.js
-│       ├── format-image.js
-│       └── cameras.js          # Stream reconnect / fullscreen / tab-hidden handling
-└── README.md
-```
-
-## Setup
-
-1. Clone the repo:
+2. Get the code and install its dependencies:
    ```Shell
-   git clone <repo-url>
-   cd HomeServe
-   ```
-
-2. Create and activate a virtual environment:
-   ```Shell
-   python -m venv venv
-   source venv/bin/activate       # macOS/Linux
-   venv\Scripts\activate          # Windows
-   ```
-
-3. Install dependencies:
-   ```Shell
+   git clone https://github.com/ELPhanNYC/homeserve.git
+   cd homeserve
+   python3 -m venv venv
+   source venv/bin/activate        # Windows: venv\Scripts\activate
    pip install -r requirements.txt
    ```
 
-4. Install ffmpeg and Deno (see **Requirements** above).
-
-5. (Optional, for cameras) Copy `.env.example` to `.env` and fill in your camera details — see **Cameras** below.
-
-6. Create your account (it asks for a password) — see **Accounts** below:
+3. Create your account. It asks for a password of at least 12 characters:
    ```Shell
    python manage_users.py add yourname
    ```
 
-7. To exit the Virtual Environment, use:
-	```Shell
-	deactivate
-	```
+4. Optional: copy `.env.example` to `.env` and edit it, see [Configuration](#configuration). Remove the example camera if you don't have any.
 
-## Running the App
+5. Start it:
+   ```Shell
+   python main.py
+   ```
+
+Open `http://<server-address>:5001` from any device on your network.
+
+## Running it for real
+
+`python main.py` uses Flask's development server, which is fine for trying things out. On Linux, use gunicorn, which is installed with the other dependencies:
 
 ```Shell
-python main.py
+gunicorn --worker-class gthread --workers 1 --threads 32 --bind 0.0.0.0:5001 main:app
 ```
 
-By default this binds to `0.0.0.0:5001`, so it's reachable from other devices on your local network at `http://<your-ip>:5001`.
+- **Keep `--workers 1`.** The cameras, monitoring, mirror and assistant each keep their state inside the process. A second worker would run a second copy of all of them.
+- **Keep the threads.** Each open camera, running transfer and assistant reply holds one. The default worker type would also cut off any transfer longer than 30 seconds.
+- **On Windows**, gunicorn doesn't run. Use `python main.py`, for example as a service through [NSSM](https://nssm.cc). A service doesn't see programs installed for your user only, so set `FFMPEG_LOCATION` and `DENO_PATH`.
+- To reach it from outside your home, read [Putting it on the internet](#putting-it-on-the-internet) first.
 
-## Usage
+## Configuration
 
-| Route | Description |
+Settings are read from `.env` in the HomeServe folder, or from the environment. All of them are optional. **Restart the app after changing one.**
+
+| Variable | Default | What it's for |
+|---|---|---|
+| `SHARE_DIR` | off | Folder shared on the Files page. It must exist and be writable by the app's user |
+| `SHARE_MIRROR_DIR` | off | Folder on a second drive that gets a copy of the shared folder |
+| `RTSP_CAMERA_<NAME>` | none | One per camera: `host:port/path`, or a full `rtsps://…` URL |
+| `RTSP_USERNAME`, `RTSP_PASSWORD` | empty | Added to camera URLs that don't have their own |
+| `RTSP_SCHEME` | `rtsps` | Used when a camera has no `://` |
+| `RTSP_TLS_VERIFY` | `0` | `1` only if your cameras have trusted certificates; most don't |
+| `OLLAMA_MODEL` | off | Turns on the assistant, e.g. `qwen3:1.7b` |
+| `OLLAMA_URL` | `http://127.0.0.1:11434` | Where Ollama runs |
+| `TRUST_PROXY` | off | `1` only behind exactly one reverse proxy |
+| `AUTH_DB` | `data/homeserve.db` | The database file |
+| `DRIVE_HEALTH_FILE` | `/var/lib/homeserve/drive-health.json` | Where the drive health results are read from |
+| `FFMPEG_LOCATION` | found on `PATH` | ffmpeg, or the folder it's in |
+| `DENO_PATH` | found on `PATH` | The Deno program |
+
+## Design
+
+```
+                          ┌────────────── HomeServe (one Python process) ─────────────┐
+browser ──HTTP(S)──> main.py ──> services/ ──┬─> shared folder ──rsync──> mirror drive
+         (proxy)     login,                  ├─> data/homeserve.db (SQLite)
+                     routes,                 ├─> ffmpeg ──> cameras
+                     headers                 ├─> yt-dlp + ffmpeg ──> YouTube
+                                             ├─> Ollama (local AI model)
+                                             └─> drive-health.json <── root-owned timer
+```
+
+### Principles
+
+- **One process, few parts.** A home server should be easy to install and to understand a year later. Background work runs in threads, and the only database is one SQLite file.
+- **Files stay ordinary files.** The shared folder is a normal folder you can open, copy or back up without HomeServe. The database only holds extras, such as who uploaded what.
+- **Hard to lose data.** Uploads never overwrite, deleting goes to a trash, and the mirror refuses to sync when a drive looks wrong.
+- **Locked by default.** Every route needs a login unless it's on a short list in `main.py`, so a new page can't be left open by accident.
+- **As few rights as possible.** The app doesn't need root. Reading SMART data does, so a separate systemd timer does only that and leaves a file for the app.
+- **Limits on expensive work.** Password checks, image decoding and AI replies are capped, so a burst of requests can't swamp a small machine.
+- **Plain front end.** Server-rendered HTML with plain JavaScript and CSS. No framework, no bundler, no `node_modules`.
+
+### How it's divided
+
+| Layer | Where | Job |
+|---|---|---|
+| Routes | `main.py` | Login check, input, responses, security headers |
+| Services | `services/` | The actual work, one module per feature |
+| Pages | `templates/`, `static/js/` | One template and usually one script per page; `common.js` is shared |
+| Look | `static/css/` | `style.css` has the layout and the default style; `styles.css` has the other styles |
+| Root helper | `deploy/drive-health/` | Reads SMART data on a timer |
+
+### Where things are kept
+
+| Path | Contents |
 |---|---|
-| `/` | Home page listing available tools |
-| `/login` | Login page; everything else needs an account |
-| `/audio-converter` | Convert a single YouTube URL or bulk-upload a `.txt` file of URLs to MP3 |
-| `/format-image` | Upload and batch-convert images to a chosen format |
-| `/files` | Browse, upload and download shared files |
-| `/cameras` | Live grid of configured cameras |
-| `/cameras/<name>/stream` | Raw MJPEG stream for a single camera |
+| `SHARE_DIR` | The shared files, and `.trash` with deleted ones |
+| `SHARE_MIRROR_DIR` | `current/` with the copy, `deleted/` with replaced and removed files |
+| `data/homeserve.db` | Accounts, logins, who uploaded what, photo dates |
+| `data/mirror-state.json` | Which drive is in use |
+| `logs/` | The last 7 days of logs |
+| `.env` | Settings, including camera passwords |
 
-## Accounts
+`data/`, `logs/` and `.env` are ignored by git.
+
+## Security
+
+- **Logins:** passwords and login tokens are stored only as hashes. After 10 failed logins within 15 minutes, an address has to wait.
+- **Requests from other websites** that would change something are refused.
+- **Shared files** can't run as part of HomeServe. Only known types are shown in the browser; the rest can only be downloaded. Paths that lead out of the shared folder are refused, including through links.
+- **Camera addresses**, which contain the password, never leave the server and are kept out of the logs.
+- **YouTube links** are reduced to the video's ID, so the converter can't be pointed at devices on your network.
+- **What leaves your network:** video downloads from YouTube, and fonts, which your browser loads from Google Fonts. Files, camera pictures and assistant conversations stay on your own machines.
+
+### Accounts
 
 Every page needs a login. Accounts are made on the server only; there's no sign-up page. Run these from the HomeServe folder, as the user that runs the app:
 
@@ -156,7 +173,7 @@ python manage_users.py list
 - A login lasts until 30 days without a visit. After 10 failed logins within 15 minutes, an address has to wait.
 - Someone already watching a camera keeps that stream until they close it, even after their account is removed. Restart the app to cut it off.
 
-## Putting it on the internet
+### Putting it on the internet
 
 Never forward port 5001 on your router: passwords would travel unencrypted. Put a reverse proxy with HTTPS in front, and let the app accept connections from the proxy only:
 
@@ -175,7 +192,11 @@ Never forward port 5001 on your router: passwords would travel unencrypted. Put 
 
 `TRUST_PROXY=1` expects exactly one proxy. If only you and family need access, a VPN such as Tailscale is safer still, since nothing is public.
 
-## Temperatures
+## Home page
+
+The home page links to every tool and shows how the server is doing. It refreshes every 5 seconds and keeps about 5 minutes of history while the app runs.
+
+### Temperatures
 
 The home page shows CPU temperature and every other sensor the machine reports. Readings come from the Linux kernel (`/sys/class/hwmon`) through psutil, so they need Linux; Windows and macOS show "No sensors found".
 
@@ -190,7 +211,7 @@ To load it on every boot, add its name to a file in `/etc/modules-load.d/`, e.g.
 
 NVMe drives appear on their own. SATA drives need `sudo modprobe drivetemp`, but regular temperature reads can keep some hard drives from spinning down.
 
-## Drive health
+### Drive health
 
 The home page can show each drive's health, temperature, wear and age, from the drive's own SMART data. This needs Linux with systemd. On the server, from the HomeServe folder:
 
@@ -213,7 +234,7 @@ Reading SMART data needs root, so the app doesn't do it. The installer adds a sy
   sudo systemctl daemon-reload
   ```
 
-## Styles and themes
+### Styles and themes
 
 Pick a style (Modern, Retro desktop, Terminal, Pixel or Brutalist) and a color theme from the menus at the top right of the home page. They apply to every page and are remembered per browser. Any style works with any theme: each one starts with a matching theme, and remembers its own if you change it.
 
@@ -236,10 +257,6 @@ The Files page shares one folder on the server with everyone who can log in. Dro
 - **Nothing gets replaced.** Uploading a name that exists saves a copy such as `photo (1).jpg`, and moves and renames are refused if the name is taken.
 - **Deleting goes to the trash.** Anyone can restore an item for 30 days (`TRASH_DAYS` in `services/file_share.py`); after that it's deleted for good. The page has no way to empty the trash early, so one person can't wipe files permanently. To free the space sooner, run `rm -rf /srv/share/.trash` on the server.
 - Uploads are refused once the disk is down to its last 1 GB. Hidden files (starting with a dot) are neither shown nor reachable.
-- **Under gunicorn, use threads.** The default worker cuts off any transfer longer than 30 seconds:
-  ```Shell
-  gunicorn --worker-class gthread --workers 1 --threads 32 --bind 0.0.0.0:5001 main:app
-  ```
 
 ## Storage mirror
 
@@ -299,26 +316,159 @@ camera --rtsps--> ffmpeg --JPEG frames--> CameraStream --multipart/x-mixed-repla
 - **Stall recovery:** if no frame arrives for 15s (camera rebooted, network blip), ffmpeg is restarted.
 - Tunables (`FPS`, `MAX_WIDTH`, `JPEG_QUALITY`, `IDLE_TIMEOUT`, `FRAME_TIMEOUT`) are constants at the top of `camera_stream.py`.
 
-### Configuration
+### Setup
 
-| Variable | Default | Description |
-|---|---|---|
-| `RTSP_CAMERA_<NAME>` | — | One per camera: `host:port/path` or a full `rtsps://…` URL |
-| `RTSP_USERNAME` / `RTSP_PASSWORD` | empty | Credentials added to camera URLs that don't include their own |
-| `RTSP_SCHEME` | `rtsps` | Scheme used when an entry has no `://` |
-| `RTSP_TLS_VERIFY` | `0` | Set to `1` only if your cameras have trusted certs (most are self-signed) |
-| `FFMPEG_LOCATION` | `ffmpeg` on PATH | Path to ffmpeg or its `bin` folder — needed under NSSM, which doesn't inherit the user PATH |
+Add one `RTSP_CAMERA_<NAME>` line per camera to `.env`, plus `RTSP_USERNAME` and `RTSP_PASSWORD` if they share a login, then restart the app. [Configuration](#configuration) lists all camera settings.
 
-Cameras are loaded once at startup, so **restart the app after editing `.env`**.
+```
+RTSP_USERNAME=admin
+RTSP_PASSWORD=changeme
+RTSP_CAMERA_FRONT_DOOR=192.168.1.50:7441/stream1
+```
 
-### Security
+## Assistant
 
-- Camera URLs (which contain the password) never leave the server: the page only receives camera names, and ffmpeg error output is scrubbed of the URL before logging.
-- `.env` is gitignored — keep real credentials there, not in `.env.example`.
-- Watching needs a login, like every other page.
+A chat page, plus **Summarize** in the ⋮ menu of text files and PDFs on the Files page. It runs on the server through [Ollama](https://ollama.com); nothing is sent to the internet. The limits are set for a small CPU without a graphics card, such as an i3-7100 with 16 GB of memory.
 
-## Notes
+1. Install Ollama with the [instructions for Linux](https://ollama.com/download/linux), then download the model (about 1.4 GB):
+   ```Shell
+   ollama pull qwen3:1.7b
+   ```
+2. Give the rest of the server priority over it. Run `sudo systemctl edit ollama.service`, add this, then run `sudo systemctl restart ollama`:
+   ```
+   [Service]
+   Nice=10
+   CPUWeight=20
+   Environment="OLLAMA_NUM_PARALLEL=1"
+   Environment="OLLAMA_MAX_LOADED_MODELS=1"
+   ```
+3. Install the new dependency from the HomeServe folder, in its virtual environment: `pip install -r requirements.txt`
+4. Add `OLLAMA_MODEL=qwen3:1.7b` to `.env` and restart the app.
 
-- yt-dlp is kept up to date manually (`pip install -U yt-dlp`) since YouTube frequently changes extraction requirements.
-- Each camera stream holds a server thread open for as long as it's being watched; the Flask dev server is threaded, so this is fine for a handful of viewers.
-- Deno is required for reliable YouTube format extraction — without it, some downloads may fail or be missing formats.
+- **One request at a time**, for all users together. Others are asked to try again.
+- **Summaries cover about the first 10 pages** and say so if there was more. Scanned PDFs have no text to read.
+- **It makes mistakes.** Small models state wrong things confidently, so check anything important.
+- Conversations are kept only in the open page. The log records who used it and how long it took, never the text.
+- The model only gets text and gives text back. It can't open, change or delete anything.
+- Keep Ollama on `127.0.0.1`, its default: it has no login. To run it on a faster computer, set `OLLAMA_URL` and use a firewall there so that only this server can reach it.
+
+### Rolling back
+
+**Turn it off.** Remove `OLLAMA_MODEL` from `.env` and restart the app. The page, its links and its routes are gone, and everything else works as before. This is enough for nearly any problem. To free the memory right away as well: `sudo systemctl disable --now ollama`.
+
+**Remove the code.** Do the step above first, then on the server:
+
+```Shell
+git log --oneline -- services/chat.py    # the last line is the commit that added it
+git revert <commit>
+```
+
+Restart the app. Nothing else needs undoing: the assistant adds no tables to the database and never writes to the shared folder.
+
+**Remove the model:** `ollama rm qwen3:1.7b`.
+
+## Converters and passwords
+
+- **Audio converter:** paste one YouTube link, or upload a `.txt` file with one link per line to get a ZIP. MP3s are 192 kbps, with title, artist and cover art. Links in a list that fail are skipped and noted in the log. Playlists aren't supported.
+- **Image formatter:** converts one or more images and returns a ZIP. Photos are turned the right way up, and transparency becomes white in JPGs.
+- **Password generator:** 20 random characters, or 5 words with digits. Passwords are made in your browser and never sent to the server.
+
+Only convert videos you have the right to download.
+
+## Logs
+
+The Log Viewer shows the app's log with filters for level and text. A new file starts at midnight and the last 7 days are kept. Everyone with an account can read them.
+
+## Maintenance
+
+### Updating
+
+On the server, from the HomeServe folder with the virtual environment active:
+
+```Shell
+git pull
+pip install -r requirements.txt
+```
+
+Then restart the app. New database tables are added by themselves. If `deploy/drive-health` changed, run its installer again.
+
+YouTube changes often. If downloads start failing, update yt-dlp first and restart: `pip install -U yt-dlp`. On Windows, `update-ytdlp.bat` does both for an NSSM service named `HomeServe`; adjust the paths at the top to your machine.
+
+### Backups
+
+Back up three things, ideally somewhere outside your home:
+
+- the shared folder
+- `data/homeserve.db`, which isn't on the mirror. Copy it while the app is stopped
+- `.env`, which holds passwords, so keep the copy private
+
+### Troubleshooting
+
+| Problem | Try |
+|---|---|
+| Can't log in at all | `python manage_users.py list` shows the accounts; `password <name>` sets a new password |
+| Everyone is locked out at once | Behind a proxy without `TRUST_PROXY=1`, all visitors count as one address |
+| Files says it isn't set up, or the folder isn't available | Check `SHARE_DIR` in `.env`, and that its drive is mounted |
+| Camera keeps reconnecting | Check its address and login, and that ffmpeg is installed. The reason is in the log |
+| ffmpeg or Deno not found as a service | Set `FFMPEG_LOCATION` and `DENO_PATH` |
+| Transfers stop after 30 seconds | Start gunicorn with `--worker-class gthread`, as [above](#running-it-for-real) |
+| Assistant can't reach Ollama | `systemctl status ollama`, and check `OLLAMA_URL` |
+| No temperatures | They need Linux, see [Temperatures](#temperatures) |
+
+## Development
+
+### Project layout
+
+```
+homeserve/
+├── main.py                  # Flask app: login check, routes, logging
+├── manage_users.py          # Adds and removes accounts (run on the server)
+├── requirements.txt         # Python dependencies
+├── .env.example             # Template for .env
+├── update-ytdlp.bat         # Updates yt-dlp for a Windows service
+├── deploy/drive-health/     # Root-owned timer that reads drive health (Linux)
+├── services/
+│   ├── auth.py              # Accounts, logins and the login limit
+│   ├── db.py                # The SQLite file and its tables
+│   ├── file_share.py        # Shared folder: listing, uploads, trash, path checks
+│   ├── file_preview.py      # Previews, thumbnails and photo dates
+│   ├── uploads.py           # Remembers who uploaded each file
+│   ├── mirror.py            # Copies the shared folder to a second drive (rsync)
+│   ├── system_metrics.py    # Figures for the home page
+│   ├── drive_health.py      # Judges the saved drive health data
+│   ├── camera_stream.py     # RTSP to MJPEG relay, one ffmpeg per camera
+│   ├── rtsp_config.py       # Builds camera URLs from the settings
+│   ├── chat.py              # Assistant: chat and summaries through Ollama
+│   ├── pdf_text.py          # Reads a PDF's text, in its own process
+│   ├── audio_converter.py   # YouTube to MP3 (yt-dlp)
+│   ├── image_formatter.py   # Image conversion (Pillow)
+│   └── log_reader.py        # Reads log files for the Log Viewer
+├── templates/               # One HTML page per tool
+└── static/                  # Styles, scripts and the logo
+```
+
+### Routes
+
+Everything needs a login except `/login`, `/static` and `/favicon.ico`.
+
+| Route | What it does |
+|---|---|
+| `/` | Home page; its figures come from `/metrics` |
+| `/login`, `/logout` | Log in and out |
+| `/files` | Files page; `/files/…` lists, previews, uploads and changes files |
+| `/mirror/switch-back` | Goes back to the main drive after a failure |
+| `/cameras` | Camera grid; `/cameras/<name>/stream` is one camera's MJPEG stream |
+| `/chat` | Assistant; `/chat/message` and `/chat/summarize` stream replies as lines of JSON. Not found unless `OLLAMA_MODEL` is set |
+| `/audio-converter` | Page for `/audio-download` and `/audio-download-bulk` |
+| `/format-image` | Image formatter |
+| `/password-generator` | Password generator |
+| `/logs` | Log viewer; `/logs/files/…` returns the logs |
+
+### Adding a tool
+
+1. Put the work in a new module in `services/`, without Flask in it.
+2. Add its routes to `main.py`. They need a login automatically.
+3. Copy an existing template, so the styles and themes work, and link it from `templates/index.html`.
+4. A new database table goes into `_SCHEMA` in `services/db.py`. Put it last and set `_NEWEST_TABLE` to its name, or existing databases won't get it.
+
+There's no automated test suite yet, so try changes in the browser before deploying them.

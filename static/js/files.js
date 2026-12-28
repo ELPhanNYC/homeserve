@@ -783,11 +783,16 @@ $('name-form').addEventListener('submit', async (e) => {
 
 const itemMenu = $('item-menu');
 let menuItem = null;
+const summarize = $('menu-summarize'); // only there when the assistant is set up
 
 function openItemMenu(item, x, y) {
     menuItem = { path: item.dataset.path, isFolder: item.dataset.folder !== undefined, link: item.querySelector('a') };
     $('menu-open').textContent = menuItem.isFolder ? 'Open' : 'Preview';
     $('menu-download').hidden = menuItem.isFolder;
+    if (summarize) {
+        const entry = lastData?.entries.find((e) => e.name === nameOf(menuItem.path));
+        summarize.hidden = menuItem.isFolder || !['text', 'pdf'].includes(entry?.preview);
+    }
     itemMenu.hidePopover();
     itemMenu.showPopover();
     const { width, height } = itemMenu.getBoundingClientRect();
@@ -816,6 +821,11 @@ itemMenu.addEventListener('click', () => itemMenu.hidePopover());
 $('menu-open').addEventListener('click', () => menuItem.link.click());
 $('menu-download').addEventListener('click', () => {
     el('a', { href: downloadUrl(menuItem.path), download: nameOf(menuItem.path) }).click();
+});
+summarize?.addEventListener('click', () => {
+    // not in the address: a link from elsewhere must not be able to start one
+    sessionStorage.setItem('homeserve-summarize', menuItem.path);
+    location.href = summarize.dataset.url;
 });
 $('menu-trash').addEventListener('click', () => trash(menuItem.path));
 $('menu-rename').addEventListener('click', () => {
