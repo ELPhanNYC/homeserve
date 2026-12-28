@@ -27,7 +27,7 @@ It's a Flask app for a Raspberry Pi, an old desktop or any other computer that s
 | **Files** | Shared folder with uploads, previews, photo thumbnails and a trash | `SHARE_DIR` |
 | **Storage mirror** | Copies the shared folder to a second drive, and switches to it if the first one fails | Linux, rsync, a second drive |
 | **Cameras** | Live view of RTSP/RTSPS cameras, such as UniFi Protect | ffmpeg |
-| **Assistant** | Chat with a local AI model and summarize files | Ollama |
+| **Assistant** | Chat with a local AI model, summarize files and answer questions from the web | Ollama; an Ollama account for web answers |
 | **Audio converter** | YouTube links to tagged MP3s, one at a time or from a list | ffmpeg, Deno |
 | **Image formatter** | Converts batches of images between PNG, JPG, WEBP, BMP and HEIC | |
 | **Password generator** | Random characters or words, made in the browser | |
@@ -97,6 +97,7 @@ Settings are read from `.env` in the HomeServe folder, or from the environment. 
 | `RTSP_TLS_VERIFY` | `0` | `1` only if your cameras have trusted certificates; most don't |
 | `OLLAMA_MODEL` | off | Turns on the assistant, e.g. `qwen3:1.7b` |
 | `OLLAMA_URL` | `http://127.0.0.1:11434` | Where Ollama runs |
+| `OLLAMA_API_KEY` | off | Adds web search to the assistant |
 | `TRUST_PROXY` | off | `1` only behind exactly one reverse proxy |
 | `AUTH_DB` | `data/homeserve.db` | The database file |
 | `DRIVE_HEALTH_FILE` | `/var/lib/homeserve/drive-health.json` | Where the drive health results are read from |
@@ -155,7 +156,7 @@ browser ──HTTP(S)──> main.py ──> services/ ──┬─> shared fold
 - **Shared files** can't run as part of HomeServe. Only known types are shown in the browser; the rest can only be downloaded. Paths that lead out of the shared folder are refused, including through links.
 - **Camera addresses**, which contain the password, never leave the server and are kept out of the logs.
 - **YouTube links** are reduced to the video's ID, so the converter can't be pointed at devices on your network.
-- **What leaves your network:** video downloads from YouTube, and fonts, which your browser loads from Google Fonts. Files, camera pictures and assistant conversations stay on your own machines.
+- **What leaves your network:** video downloads from YouTube, fonts, which your browser loads from Google Fonts, and questions asked with **Search the web** on, which go to Ollama's search service. Files, camera pictures and all other assistant conversations stay on your own machines.
 
 ### Accounts
 
@@ -328,7 +329,7 @@ RTSP_CAMERA_FRONT_DOOR=192.168.1.50:7441/stream1
 
 ## Assistant
 
-A chat page, plus **Summarize** in the ⋮ menu of text files and PDFs on the Files page. It runs on the server through [Ollama](https://ollama.com); nothing is sent to the internet. The limits are set for a small CPU without a graphics card, such as an i3-7100 with 16 GB of memory.
+A chat page, plus **Summarize** in the ⋮ menu of text files and PDFs on the Files page. It runs on the server through [Ollama](https://ollama.com); nothing is sent to the internet unless you use [web search](#web-search). The limits are set for a small CPU without a graphics card, such as an i3-7100 with 16 GB of memory.
 
 1. Install Ollama with the [instructions for Linux](https://ollama.com/download/linux), then download the model (about 1.4 GB):
    ```Shell
@@ -352,6 +353,19 @@ A chat page, plus **Summarize** in the ⋮ menu of text files and PDFs on the Fi
 - The model only gets text and gives text back. It can't open, change or delete anything.
 - Keep Ollama on `127.0.0.1`, its default: it has no login. To run it on a faster computer, set `OLLAMA_URL` and use a firewall there so that only this server can reach it.
 
+### Web search
+
+Optional. It adds a **Search the web** switch to the assistant:
+
+1. Create a key at [ollama.com/settings/keys](https://ollama.com/settings/keys). It needs an Ollama account. Check what searches cost or how many are included, as [the pricing page](https://ollama.com/pricing) didn't say when this was written.
+2. Add `OLLAMA_API_KEY=<key>` to `.env` and restart the app.
+
+- HomeServe searches, picks the most relevant passages of three pages, and has the local model answer from those. The model itself never goes online.
+- **Only the question is sent**, never files or earlier messages. So each web question has to be complete: "How tall is the Eiffel Tower?", not "How tall is it?".
+- The links under an answer come from the search. Check them: the model can misread a page, and pages can be wrong.
+- Everyone with an account shares the key and its limits.
+- To turn it off, remove `OLLAMA_API_KEY` and restart. Chat and summaries keep working. To cancel the key itself, delete it on Ollama's site.
+
 ### Rolling back
 
 **Turn it off.** Remove `OLLAMA_MODEL` from `.env` and restart the app. The page, its links and its routes are gone, and everything else works as before. This is enough for nearly any problem. To free the memory right away as well: `sudo systemctl disable --now ollama`.
@@ -359,8 +373,8 @@ A chat page, plus **Summarize** in the ⋮ menu of text files and PDFs on the Fi
 **Remove the code.** Do the step above first, then on the server:
 
 ```Shell
-git log --oneline -- services/chat.py    # the last line is the commit that added it
-git revert <commit>
+git log --oneline -- services/chat.py    # every commit that changed it, newest first
+git revert <newest> <older> …              # all of them, in that order
 ```
 
 Restart the app. Nothing else needs undoing: the assistant adds no tables to the database and never writes to the shared folder.
@@ -413,6 +427,7 @@ Back up three things, ideally somewhere outside your home:
 | ffmpeg or Deno not found as a service | Set `FFMPEG_LOCATION` and `DENO_PATH` |
 | Transfers stop after 30 seconds | Start gunicorn with `--worker-class gthread`, as [above](#running-it-for-real) |
 | Assistant can't reach Ollama | `systemctl status ollama`, and check `OLLAMA_URL` |
+| Web search refuses the key or reached its limit | Check `OLLAMA_API_KEY`, and the account on ollama.com |
 | No temperatures | They need Linux, see [Temperatures](#temperatures) |
 
 ## Development
@@ -458,7 +473,7 @@ Everything needs a login except `/login`, `/static` and `/favicon.ico`.
 | `/files` | Files page; `/files/…` lists, previews, uploads and changes files |
 | `/mirror/switch-back` | Goes back to the main drive after a failure |
 | `/cameras` | Camera grid; `/cameras/<name>/stream` is one camera's MJPEG stream |
-| `/chat` | Assistant; `/chat/message` and `/chat/summarize` stream replies as lines of JSON. Not found unless `OLLAMA_MODEL` is set |
+| `/chat` | Assistant; `/chat/message`, `/chat/summarize` and `/chat/search` stream replies as lines of JSON. Not found unless `OLLAMA_MODEL` is set |
 | `/audio-converter` | Page for `/audio-download` and `/audio-download-bulk` |
 | `/format-image` | Image formatter |
 | `/password-generator` | Password generator |

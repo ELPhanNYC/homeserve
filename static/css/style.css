@@ -1809,7 +1809,26 @@ html:has(.viewer[open]) {
     color: var(--crit-text);
 }
 
-:is(.chat-text, .chat-note):empty {
+#chat-web-note {
+    margin: -6px 0 0;
+}
+
+.chat-sources {
+    margin: 10px 0 0;
+    padding-left: 22px;
+    font-size: 0.85rem;
+    overflow-wrap: anywhere;
+}
+
+.chat-sources a {
+    color: var(--accent2);
+}
+
+.chat-sources span {
+    color: var(--text-muted);
+}
+
+:is(.chat-text, .chat-note, .chat-sources):empty {
     display: none;
 }
 

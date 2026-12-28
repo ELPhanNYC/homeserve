@@ -4,6 +4,7 @@ const $ = (id) => document.getElementById(id);
 const form = $('chat-form');
 const input = $('chat-input');
 const log = $('chat-log');
+const web = $('chat-web'); // only there when web search is set up
 
 let messages = []; // what the model gets to see: {role, content}
 let running = null; // the AbortController of the current answer
@@ -17,10 +18,29 @@ function addMessage(role, text) {
     body.textContent = text;
     const note = document.createElement('p');
     note.className = 'chat-note';
-    box.append(body, note);
+    const links = document.createElement('ol');
+    links.className = 'chat-sources';
+    box.append(body, links, note);
     log.append(box);
     box.scrollIntoView({ block: 'nearest' });
-    return { box, body, note };
+    return { box, body, links, note };
+}
+
+// The pages an answer is based on. They come from the search, not the model,
+// which can make up addresses.
+function showSources(list, sources) {
+    list.replaceChildren(...sources.filter((s) => /^https?:\/\//i.test(s.url)).map((s) => {
+        const item = document.createElement('li');
+        const link = document.createElement('a');
+        link.href = s.url;
+        link.textContent = s.title;
+        link.target = '_blank';
+        link.rel = 'noopener noreferrer';
+        const site = document.createElement('span');
+        site.textContent = ` ${URL.parse?.(s.url)?.hostname ?? ''}`;
+        item.append(link, site);
+        return item;
+    }));
 }
 
 function setBusy(busy) {
@@ -74,6 +94,7 @@ async function run(url, payload, { shown, asked, draft }) {
         if (!res.ok) throw new Error(await errorMessage(res));
         await readEvents(res, (event) => {
             if (event.status) status = event.status;
+            if (event.sources) showSources(answer.links, event.sources);
             if (event.text) {
                 // follow the text, unless the reader has scrolled up
                 const atEnd = window.innerHeight + window.scrollY >= document.body.scrollHeight - 80;
@@ -118,10 +139,22 @@ form.addEventListener('submit', (e) => {
     e.preventDefault();
     const text = input.value.trim();
     if (!text || running) return;
+    if (web?.checked) {
+        if (text.length > Number(form.dataset.maxQuestion)) {
+            $('chat-status').textContent = `Questions for the web can have up to ${form.dataset.maxQuestion} characters.`;
+            return;
+        }
+        input.value = '';
+        run(form.dataset.search, { question: text }, { shown: text, asked: text, draft: text });
+        return;
+    }
     input.value = '';
     run(form.dataset.message, { messages: [...messages, { role: 'user', content: text }] },
         { shown: text, asked: text, draft: text });
 });
+
+web?.addEventListener('change', () => { $('chat-web-note').hidden = !web.checked; });
+if (web) web.checked = false; // some browsers restore it on reload
 
 input.addEventListener('keydown', (e) => {
     // isComposing: Enter also confirms a word in Japanese or Chinese input

@@ -576,12 +576,17 @@ def _stream(reply):
 @app.route("/chat", methods=["GET"])
 def chat_page():
     _require_chat()
-    return render_template("chat.html")
+    return render_template("chat.html", search=chat.canSearch(), max_question=chat.MAX_QUESTION)
 
 @app.route("/chat/message", methods=["POST"])
 def chat_message():
     data = _chat_json()
     return _stream(chat.reply(data.get("messages"), app.logger, _who()))
+
+@app.route("/chat/search", methods=["POST"])
+def chat_search():
+    data = _chat_json()
+    return _stream(chat.searchWeb(data.get("question"), app.logger, _who()))
 
 @app.route("/chat/summarize", methods=["POST"])
 def chat_summarize():
