@@ -21,39 +21,44 @@
                 <h1>HomeServe</h1>
                 <p class="subtitle">Local collection of web tools</p>
             </div>
-            <div class="home-controls">
-            <label class="field theme-picker">
-                <span>Style</span>
-                <select id="style-select">
-                    <option value="modern">Modern</option>
-                    <option value="retro">Retro desktop</option>
-                    <option value="terminal">Terminal</option>
-                    <option value="pixel">Pixel</option>
-                    <option value="brutalist">Brutalist</option>
-                </select>
-            </label>
-            <label class="field theme-picker">
-                <span>Theme</span>
-                <select id="theme-select">
-                    <option value="midnight">Midnight</option>
-                    <option value="ocean">Ocean</option>
-                    <option value="forest">Forest</option>
-                    <option value="ember">Ember</option>
-                    <option value="graphite">Graphite</option>
-                    <option value="navy">Dark blue</option>
-                    <option value="black">Black</option>
-                    <option value="light">Light</option>
-                    <option value="classic">Classic gray</option>
-                    <option value="phosphor">Phosphor</option>
-                    <option value="amber">Amber</option>
-                    <option value="arcade">Arcade</option>
-                    <option value="pop">Pop</option>
-                </select>
-            </label>
-            <form method="post" action="{{ url_for('logout') }}">
-                <button class="secondary-button" title="Logged in as {{ g.user }}">Log out</button>
-            </form>
-            </div>
+            <details class="menu" id="settings">
+                <summary class="settings-button" aria-label="Settings" title="Settings">
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="6.5"/><circle cx="12" cy="12" r="2.5"/><path d="M12 5.5v-3M12 21.5v-3M5.5 12h-3M21.5 12h-3M7.4 7.4 5.3 5.3M18.7 18.7l-2.1-2.1M7.4 16.6l-2.1 2.1M18.7 5.3l-2.1 2.1"/></svg>
+                </summary>
+                <div class="menu-items settings-panel">
+                    <label class="field">
+                        <span>Style</span>
+                        <select id="style-select">
+                            <option value="modern">Modern</option>
+                            <option value="retro">Retro desktop</option>
+                            <option value="terminal">Terminal</option>
+                            <option value="pixel">Pixel</option>
+                            <option value="brutalist">Brutalist</option>
+                        </select>
+                    </label>
+                    <label class="field">
+                        <span>Theme</span>
+                        <select id="theme-select">
+                            <option value="midnight">Midnight</option>
+                            <option value="ocean">Ocean</option>
+                            <option value="forest">Forest</option>
+                            <option value="ember">Ember</option>
+                            <option value="graphite">Graphite</option>
+                            <option value="navy">Dark blue</option>
+                            <option value="black">Black</option>
+                            <option value="light">Light</option>
+                            <option value="classic">Classic gray</option>
+                            <option value="phosphor">Phosphor</option>
+                            <option value="amber">Amber</option>
+                            <option value="arcade">Arcade</option>
+                            <option value="pop">Pop</option>
+                        </select>
+                    </label>
+                    <form method="post" action="{{ url_for('logout') }}">
+                        <button title="Logged in as {{ g.user }}">Log out</button>
+                    </form>
+                </div>
+            </details>
         </div>
 
         <ul class="tool-list">

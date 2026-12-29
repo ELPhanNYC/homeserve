@@ -71,6 +71,18 @@ function tempLevel(s) {
 
 const sensorName = (s) => (s.label ? `${s.chip} · ${s.label}` : s.chip);
 
+// ---------- settings menu ----------
+
+const settings = document.getElementById('settings');
+document.addEventListener('click', (e) => {
+    if (!settings.contains(e.target)) settings.open = false;
+});
+document.addEventListener('keydown', (e) => {
+    if (e.key !== 'Escape' || !settings.open) return;
+    settings.open = false;
+    settings.querySelector('summary').focus();
+});
+
 // ---------- tooltip (any element with data-tip) ----------
 
 function showTip(text, x, y) {

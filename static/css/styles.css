@@ -170,7 +170,7 @@
     background: linear-gradient(90deg, var(--accent), var(--accent2));
 }
 
-[data-style="retro"] :is(.header, .home-head) :is(h1, .subtitle, .field > span) {
+[data-style="retro"] :is(.header, .home-head) :is(h1, .subtitle) {
     color: var(--on-accent);
 }
 

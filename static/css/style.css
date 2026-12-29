@@ -489,26 +489,44 @@ input[type="submit"]:disabled {
 
 .home-head {
     display: flex;
-    flex-wrap: wrap;
     align-items: flex-start;
     justify-content: space-between;
-    gap: 16px 24px;
+    gap: 16px;
     margin-bottom: 40px;
 }
 
-.home-controls {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: flex-end;
-    gap: 12px;
+.settings-button {
+    display: grid;
+    place-items: center;
+    width: 44px;
+    height: 44px;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    background: var(--surface);
+    color: var(--text);
+    list-style: none;
+    cursor: pointer;
+}
+
+.settings-button::-webkit-details-marker {
+    display: none;
+}
+
+.settings-button:hover,
+[open] > .settings-button {
+    border-color: var(--accent);
+}
+
+.settings-button svg {
+    width: 24px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2.2;
+    stroke-linecap: round;
 }
 
 .page-login {
     max-width: 440px;
-}
-
-.theme-picker {
-    width: 160px;
 }
 
 /* machines with a sensor per core would otherwise stretch the whole row */
@@ -1192,6 +1210,24 @@ input[type="submit"]:disabled {
     border-radius: 8px;
     background: var(--panel);
     box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4);
+}
+
+.settings-panel {
+    right: 0;
+    left: auto;
+    gap: 12px;
+    width: 220px;
+    padding: 14px;
+}
+
+.settings-panel form {
+    margin: 0 -8px -8px;
+    padding-top: 6px;
+    border-top: 1px solid var(--border);
+}
+
+.settings-panel form button {
+    width: 100%;
 }
 
 .menu-items button,
