@@ -373,7 +373,9 @@ Optional. It adds a **Search the web** switch to the assistant:
 1. Create an account and a key at [Tavily](https://app.tavily.com). The free plan had [1,000 searches a month](https://docs.tavily.com/documentation/api-credits) and needed no credit card in December 2026.
 2. Add `TAVILY_API_KEY=<key>` to `.env` and restart the app.
 
-- HomeServe searches, picks the most relevant passages of three pages, and has the local model answer from those. The model itself never goes online.
+- **Name a page to have it read:** "Get the top 3 articles from news.ycombinator.com". Without an address, HomeServe searches and uses the most relevant passages of three pages. Either way the local model answers from that text, and never goes online itself.
+- **Links to the articles** or pages an answer mentions are listed under it. They come from the page, not the model.
+- Tavily opens the pages, not your server, so addresses in your own network are refused and pages behind a login can't be read. Long pages are shortened: the beginning, plus the passages that fit the question. Reading five pages costs one search.
 - **Only the question is sent**, never files or earlier messages. So each web question has to be complete: "How tall is the Eiffel Tower?", not "How tall is it?".
 - The links under an answer come from the search. Check them: the model can misread a page, and pages can be wrong.
 - Everyone with an account shares the key and its limits.

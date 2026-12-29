@@ -10,6 +10,7 @@
     <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
     <link rel="stylesheet" href="{{ url_for('static', filename='css/styles.css') }}">
     <script src="{{ url_for('static', filename='js/common.js') }}" defer></script>
+    <script src="{{ url_for('static', filename='js/markdown.js') }}" defer></script>
     <script src="{{ url_for('static', filename='js/chat.js') }}" defer></script>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -30,23 +31,26 @@
               data-message="{{ url_for('chat_message') }}"
               {% if search %}data-search="{{ url_for('chat_search') }}" data-max-question="{{ max_question }}"{% endif %}
               data-summarize="{{ url_for('chat_summarize') }}">
-            <textarea id="chat-input" aria-label="Message" placeholder="Ask something, or paste a text to summarize" autofocus></textarea>
             {% if search %}
-            <label class="check"><input type="checkbox" id="chat-web"> Search the web</label>
-            <p class="chat-note" id="chat-web-note" hidden>Your question is sent to Tavily, a search service. Nothing else is: not your files, and not this conversation, so ask a complete question.</p>
+            <div class="chat-web">
+                <label class="check"><input type="checkbox" id="chat-web"> Search the web</label>
+                <button type="button" class="info-button" id="chat-web-info" aria-label="About web search" aria-expanded="false" aria-controls="chat-web-note">i</button>
+            </div>
+            <p class="chat-note" id="chat-web-note" hidden>Sends your question to Tavily, but no files or earlier messages, so ask complete questions. Name a page, like example.com, to have it read.</p>
             {% endif %}
-            {% if models|length > 1 %}
-            <label class="chat-model">Model
-                <select id="chat-model">
-                    {% for model in models %}<option>{{ model }}</option>{% endfor %}
-                </select>
-            </label>
-            {% endif %}
+            <textarea id="chat-input" aria-label="Message" placeholder="Ask something, or paste a text to summarize" autofocus></textarea>
             <div class="chat-actions">
-                <input type="submit" id="chat-send" value="Send">
-                <button type="button" class="secondary-button" id="chat-summarize">Summarize text</button>
-                <button type="button" class="secondary-button" id="chat-stop" hidden>Stop</button>
+                {% if models|length > 1 %}
+                <label class="chat-model">Model
+                    <select id="chat-model">
+                        {% for model in models %}<option>{{ model }}</option>{% endfor %}
+                    </select>
+                </label>
+                {% endif %}
                 <button type="button" class="secondary-button" id="chat-new" hidden>New chat</button>
+                <button type="button" class="secondary-button" id="chat-stop" hidden>Stop</button>
+                <button type="button" class="secondary-button" id="chat-summarize">Summarize text</button>
+                <input type="submit" id="chat-send" value="Send">
             </div>
             <p class="dash-status" id="chat-status" role="status" aria-live="polite"></p>
         </form>

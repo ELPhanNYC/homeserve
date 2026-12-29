@@ -13,9 +13,9 @@ let running = null; // the AbortController of the current answer
 function addMessage(role, text) {
     const box = document.createElement('div');
     box.className = `chat-message ${role}`;
-    const body = document.createElement('p');
+    const body = document.createElement('div');
     body.className = 'chat-text';
-    // always as plain text: a document could make the model write HTML
+    // answers are added by renderMarkdown, which never writes HTML either
     body.textContent = text;
     const note = document.createElement('p');
     note.className = 'chat-note';
@@ -107,7 +107,7 @@ async function run(url, payload, { shown, asked, draft }) {
                 const atEnd = window.innerHeight + window.scrollY >= document.body.scrollHeight - 80;
                 status = 'Writing';
                 text += event.text;
-                answer.body.textContent = text;
+                answer.body.replaceChildren(renderMarkdown(text));
                 if (atEnd) window.scrollTo(0, document.body.scrollHeight);
             }
             if (event.error) error = event.error;
@@ -126,6 +126,7 @@ async function run(url, payload, { shown, asked, draft }) {
     else if (!end) notes.push('Stopped.');
     if (end?.cut) notes.push('The answer reached its length limit.');
     if (end?.looped) notes.push('Stopped, because the model kept repeating itself.');
+    if (end?.unread) notes.push('No page could be opened at that address, so this comes from a search.');
     if (end?.partial) notes.push('The text was too long, so this only covers the beginning.');
     if (end?.forgot) notes.push('The oldest messages no longer fit and were left out.');
     answer.note.textContent = notes.join(' ');
@@ -163,7 +164,11 @@ form.addEventListener('submit', (e) => {
         { shown: text, asked: text, draft: text });
 });
 
-web?.addEventListener('change', () => { $('chat-web-note').hidden = !web.checked; });
+$('chat-web-info')?.addEventListener('click', (e) => {
+    const note = $('chat-web-note');
+    note.hidden = !note.hidden;
+    e.currentTarget.setAttribute('aria-expanded', String(!note.hidden));
+});
 if (web) web.checked = false; // some browsers restore it on reload
 
 // the last choice, if it's still offered
