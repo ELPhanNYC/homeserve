@@ -24,6 +24,7 @@ import services.auth as auth
 import services.mirror as mirror
 import services.uploads as uploads
 import services.chat as chat
+import services.board as board
 
 # NSSM may start us from a different cwd, so load .env from next to this file
 load_dotenv(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".env"))
@@ -595,6 +596,42 @@ def chat_summarize():
         path = share.resolveFile(str(data["path"] or ""))
         return _stream(chat.summarizeFile(path, app.logger, _who(), data.get("model")))
     return _stream(chat.summarizeText(data.get("text"), app.logger, _who(), data.get("model")))
+
+# ---------- board ----------
+
+@app.errorhandler(board.BoardError)
+def _board_error(e):
+    return f"<p>{escape(e.message)}</p>", e.status
+
+@app.route("/board", methods=["GET"])
+def board_page():
+    return render_template("board.html", columns=board.COLUMNS, archive_days=board.ARCHIVE_DAYS,
+                           max_title=board.MAX_TITLE, max_notes=board.MAX_NOTES)
+
+@app.route("/board/cards", methods=["GET"])
+def board_cards():
+    return jsonify(board.listCards(request.args.get("archived") == "1"))
+
+@app.route("/board/cards", methods=["POST"])
+def board_add():
+    return jsonify({"id": board.addCard(*_json_strings("title", "notes", "column"))}), 201
+
+@app.route("/board/cards/<int:card_id>", methods=["PUT"])
+def board_update(card_id):
+    board.updateCard(card_id, *_json_strings("title", "notes", "column"))
+    return "", 204
+
+@app.route("/board/cards/<int:card_id>/move", methods=["PUT"])
+def board_move(card_id):
+    column, before = _json_strings("column", "before")
+    board.moveCard(card_id, column, int(before) if before.isdecimal() else None)
+    return "", 204
+
+@app.route("/board/cards/<int:card_id>", methods=["DELETE"])
+def board_delete(card_id):
+    board.deleteCard(card_id)
+    app.logger.info("board: %s deleted card %d", _who(), card_id)
+    return "", 204
 
 @app.route("/logs", methods=["GET"])
 def logs_page():

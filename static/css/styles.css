@@ -292,7 +292,7 @@
     [data-style="terminal"] h1::after { animation: none; }
 }
 
-[data-style="terminal"] .card-head h3::before {
+[data-style="terminal"] .card-head :is(h2, h3)::before {
     content: "# " / "";
     color: var(--text-muted);
 }

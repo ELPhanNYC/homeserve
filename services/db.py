@@ -36,9 +36,17 @@ CREATE TABLE IF NOT EXISTS photo_dates (
     taken TEXT,
     PRIMARY KEY (name, mtime_ns, size)
 ) WITHOUT ROWID;
+CREATE TABLE IF NOT EXISTS board_cards (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    title TEXT NOT NULL,
+    notes TEXT NOT NULL,
+    status TEXT NOT NULL,
+    position INTEGER NOT NULL,
+    completed REAL
+);
 """
 # the last table above: a database without it is new, or from an older version
-_NEWEST_TABLE = "photo_dates"
+_NEWEST_TABLE = "board_cards"
 
 
 @contextmanager

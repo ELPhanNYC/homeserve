@@ -14,7 +14,7 @@ It's a Flask app for a Raspberry Pi, an old desktop or any other computer that s
 - [Configuration](#configuration)
 - [Design](#design)
 - [Security](#security): [accounts](#accounts), [putting it on the internet](#putting-it-on-the-internet)
-- Feature guides: [home page](#home-page), [files](#files), [storage mirror](#storage-mirror), [cameras](#cameras), [assistant](#assistant), [converters and passwords](#converters-and-passwords), [logs](#logs)
+- Feature guides: [home page](#home-page), [files](#files), [storage mirror](#storage-mirror), [cameras](#cameras), [assistant](#assistant), [board](#board), [converters and passwords](#converters-and-passwords), [logs](#logs)
 - [Maintenance](#maintenance): [updating](#updating), [backups](#backups), [troubleshooting](#troubleshooting)
 - [Development](#development)
 
@@ -28,6 +28,7 @@ It's a Flask app for a Raspberry Pi, an old desktop or any other computer that s
 | **Storage mirror** | Copies the shared folder to a second drive, and switches to it if the first one fails | Linux, rsync, a second drive |
 | **Cameras** | Live view of RTSP/RTSPS cameras, such as UniFi Protect | ffmpeg |
 | **Assistant** | Chat with a local AI model, summarize files and answer questions from the web | Ollama; a free Tavily account for web answers |
+| **Board** | Kanban board for ideas and tasks, shared by all accounts | |
 | **Audio converter** | YouTube links to tagged MP3s, one at a time or from a list | ffmpeg, Deno |
 | **Image formatter** | Converts batches of images between PNG, JPG, WEBP, BMP and HEIC | |
 | **Password generator** | Random characters or words, made in the browser | |
@@ -143,7 +144,7 @@ browser ──HTTP(S)──> main.py ──> services/ ──┬─> shared fold
 |---|---|
 | `SHARE_DIR` | The shared files, and `.trash` with deleted ones |
 | `SHARE_MIRROR_DIR` | `current/` with the copy, `deleted/` with replaced and removed files |
-| `data/homeserve.db` | Accounts, logins, who uploaded what, photo dates |
+| `data/homeserve.db` | Accounts, logins, who uploaded what, photo dates, the board's cards |
 | `data/mirror-state.json` | Which drive is in use |
 | `logs/` | The last 7 days of logs |
 | `.env` | Settings, including camera passwords |
@@ -396,6 +397,16 @@ Restart the app. Nothing else needs undoing: the assistant adds no tables to the
 
 **Remove the model:** `ollama rm qwen3:1.7b`, and the same for any others.
 
+## Board
+
+A Kanban board with six columns: Ideas, Backlog, Planned, In Progress, Testing and Completed. Everyone with an account shares the same board.
+
+- **Move a card** by dragging it, or open it and pick another column, which is easier on a phone.
+- **Completed cards are archived** after 3 days, which hides them from the board. Turn on **Show archived** to see them. Moving one to another column brings it back.
+- Archived cards are kept until you delete them. Deleting a card can't be undone.
+
+To change the number of days, edit `ARCHIVE_DAYS` in `services/board.py` and restart the app.
+
 ## Converters and passwords
 
 - **Audio converter:** paste one YouTube link, or upload a `.txt` file with one link per line to get a ZIP. MP3s are 192 kbps, with title, artist and cover art. Links in a list that fail are skipped and noted in the log. Playlists aren't supported.
@@ -472,6 +483,7 @@ homeserve/
 │   ├── camera_stream.py     # RTSP to MJPEG relay, one ffmpeg per camera
 │   ├── rtsp_config.py       # Builds camera URLs from the settings
 │   ├── chat.py              # Assistant: chat and summaries through Ollama
+│   ├── board.py             # Kanban board: cards, their order and the archive
 │   ├── pdf_text.py          # Reads a PDF's text, in its own process
 │   ├── audio_converter.py   # YouTube to MP3 (yt-dlp)
 │   ├── image_formatter.py   # Image conversion (Pillow)
@@ -492,6 +504,7 @@ Everything needs a login except `/login`, `/static` and `/favicon.ico`.
 | `/mirror/switch-back` | Goes back to the main drive after a failure |
 | `/cameras` | Camera grid; `/cameras/<name>/stream` is one camera's MJPEG stream |
 | `/chat` | Assistant; `/chat/message`, `/chat/summarize` and `/chat/search` stream replies as lines of JSON. Not found unless `OLLAMA_MODEL` is set |
+| `/board` | Kanban board; `/board/cards…` lists, adds, changes, moves and deletes cards |
 | `/audio-converter` | Page for `/audio-download` and `/audio-download-bulk` |
 | `/format-image` | Image formatter |
 | `/password-generator` | Password generator |

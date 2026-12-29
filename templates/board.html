@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Board</title>
+    <link rel="icon" href="{{ url_for('static', filename='assets/homeserve-logo.ico') }}">
+    <link rel="apple-touch-icon" href="{{ url_for('static', filename='assets/homeserve-logo.png') }}">
+    <script src="{{ url_for('static', filename='js/theme.js') }}"></script>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/styles.css') }}">
+    <script src="{{ url_for('static', filename='js/common.js') }}" defer></script>
+    <script src="{{ url_for('static', filename='js/board.js') }}" defer></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;700;800&family=Press+Start+2P&family=VT323&display=swap" rel="stylesheet">
+</head>
+<body>
+    <div class="page page-wide page-board">
+        <div class="header">
+            <a href="{{ url_for('index') }}" class="back-link">← Back</a>
+            <br>
+            <h1>Board</h1>
+            <p class="subtitle">Drag cards between columns, or open one to edit it. Completed cards are archived after {{ archive_days }} days.</p>
+        </div>
+
+        <div class="board-bar">
+            <label class="check"><input type="checkbox" id="show-archived" autocomplete="off"> <span id="archived-label">Show archived</span></label>
+            <p class="dash-status" id="board-status" role="status"></p>
+        </div>
+
+        <main class="board" id="board" data-cards="{{ url_for('board_cards') }}">
+            {% for key, name in columns.items() %}
+            <section class="card board-column" data-column="{{ key }}" aria-labelledby="column-{{ key }}">
+                <div class="card-head">
+                    <h2 id="column-{{ key }}">{{ name }}</h2>
+                    <span class="card-note count"></span>
+                </div>
+                <div class="board-cards"></div>
+                <button type="button" class="secondary-button board-add" aria-label="Add card to {{ name }}">+ Add card</button>
+            </section>
+            {% endfor %}
+        </main>
+
+        <dialog class="card" id="card-dialog" aria-labelledby="card-heading">
+            <form method="dialog" id="card-form">
+                <p class="section-label" id="card-heading"></p>
+                <label class="field">
+                    <span>Title</span>
+                    <input type="text" id="card-title" maxlength="{{ max_title }}" autocomplete="off" required>
+                </label>
+                <label class="field">
+                    <span>Notes</span>
+                    <textarea id="card-notes" maxlength="{{ max_notes }}"></textarea>
+                </label>
+                <label class="field">
+                    <span>Column</span>
+                    <select id="card-column">
+                        {% for key, name in columns.items() %}
+                        <option value="{{ key }}">{{ name }}</option>
+                        {% endfor %}
+                    </select>
+                </label>
+                <p class="dash-status error" id="card-error" role="alert"></p>
+                <div class="dialog-actions">
+                    <button type="button" class="secondary-button" id="card-delete">Delete</button>
+                    <button type="button" class="secondary-button" id="card-cancel">Cancel</button>
+                    <input type="submit" id="card-save" value="Save">
+                </div>
+            </form>
+        </dialog>
+    </div>
+</body>
+</html>
