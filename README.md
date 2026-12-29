@@ -239,7 +239,7 @@ Reading SMART data needs root, so the app doesn't do it. The installer adds a sy
 
 ### Styles and themes
 
-Pick a style (Modern, Retro desktop, Terminal, Pixel or Brutalist) and a color theme from the settings icon at the top right of the home page. They apply to every page and are remembered per browser. Any style works with any theme: each one starts with a matching theme, and remembers its own if you change it.
+Pick a style (Modern, Retro desktop, Terminal, Pixel or Brutalist) and a color theme from the settings icon at the top right of the home page. They apply to every page and are remembered per browser. Any style works with any theme: each one starts with a matching theme, and remembers its own if you change it. The browser tab icon takes on the theme's colors too.
 
 Palettes are the `[data-theme="…"]` blocks at the top of `static/css/style.css` and `static/css/styles.css`. Styles are the `[data-style="…"]` blocks in `static/css/styles.css`; the comment at the top says how to add one.
 
