@@ -95,7 +95,7 @@ Settings are read from `.env` in the HomeServe folder, or from the environment. 
 | `RTSP_USERNAME`, `RTSP_PASSWORD` | empty | Added to camera URLs that don't have their own |
 | `RTSP_SCHEME` | `rtsps` | Used when a camera has no `://` |
 | `RTSP_TLS_VERIFY` | `0` | `1` only if your cameras have trusted certificates; most don't |
-| `OLLAMA_MODEL` | off | Turns on the assistant, e.g. `qwen3:1.7b` |
+| `OLLAMA_MODEL` | off | Turns on the assistant, e.g. `qwen3:1.7b`. Several, separated by commas, can be [chosen from](#several-models) on the page |
 | `OLLAMA_URL` | `http://127.0.0.1:11434` | Where Ollama runs |
 | `OLLAMA_REPLY_TOKENS` | `1000` | Longest chat or web answer, 100 to 3500. 1000 is about 750 words; longer answers take longer |
 | `TAVILY_API_KEY` | off | Adds web search to the assistant |
@@ -354,6 +354,18 @@ A chat page, plus **Summarize** in the ⋮ menu of text files and PDFs on the Fi
 - The model only gets text and gives text back. It can't open, change or delete anything.
 - Keep Ollama on `127.0.0.1`, its default: it has no login. To run it on a faster computer, set `OLLAMA_URL` and use a firewall there so that only this server can reach it.
 
+### Several models
+
+Download each one with `ollama pull`, list them in `.env` with the default first, and restart the app. The page then has a **Model** menu:
+
+```
+OLLAMA_MODEL=qwen3:1.7b,qwen3:4b-instruct
+```
+
+- `qwen3:1.7b` is the fastest. `qwen3:4b-instruct` (about 2.5 GB) usually answers better, but slower. Avoid plain `qwen3:4b`, which always thinks first.
+- The first answer after switching takes longer, because the other model has to be loaded. With the settings above, only one is in memory at a time.
+- Each browser remembers its last choice. Only models listed here can be used.
+
 ### Web search
 
 Optional. It adds a **Search the web** switch to the assistant:
@@ -380,7 +392,7 @@ git revert <newest> <older> …              # all of them, in that order
 
 Restart the app. Nothing else needs undoing: the assistant adds no tables to the database and never writes to the shared folder.
 
-**Remove the model:** `ollama rm qwen3:1.7b`.
+**Remove the model:** `ollama rm qwen3:1.7b`, and the same for any others.
 
 ## Converters and passwords
 

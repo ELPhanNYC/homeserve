@@ -92,12 +92,23 @@ class _Cancelled(Exception):
     pass
 
 
-def _model():
-    return os.getenv("OLLAMA_MODEL", "").strip()
+def models():
+    """The models to choose from. The first is the default."""
+    names = (name.strip() for name in os.getenv("OLLAMA_MODEL", "").split(","))
+    return list(dict.fromkeys(name for name in names if name))
+
+
+def _pick(name):
+    """The model to use. Only ones from the settings, never just any name from a request."""
+    if name is None:
+        return models()[0]
+    if name not in models():
+        raise ChatError(400, "That model isn't available anymore. Reload the page.")
+    return name
 
 
 def isConfigured():
-    return bool(_model())
+    return bool(models())
 
 
 def _reply_tokens():
@@ -210,7 +221,8 @@ class Reply:
     even while the model is still reading, which is the only way to find out that
     the page was closed and stop."""
 
-    def __init__(self, work, logger, label):
+    def __init__(self, work, logger, label, model=None):
+        self._model = _pick(model)
         if not _slot.acquire(blocking=False):
             raise ChatError(429, "The assistant is busy with another request. Try again in a minute.")
         self._events = queue.Queue()
@@ -218,7 +230,7 @@ class Reply:
         self._looped = False
         self._sock = None
         self._lock = threading.Lock()
-        self._logger, self._label = logger, label
+        self._logger, self._label = logger, f"{label} ({self._model})"
         try:
             threading.Thread(target=self._run, args=(work,), daemon=True).start()
         except BaseException:
@@ -282,7 +294,7 @@ class Reply:
         started = time.monotonic()
         url = (os.getenv("OLLAMA_URL", "").strip() or "http://127.0.0.1:11434").rstrip("/")
         body = {
-            "model": _model(),
+            "model": self._model,
             "messages": [{"role": "system", "content": system}, *messages],
             "stream": True,
             "think": False,  # it would write hundreds of hidden words first
@@ -293,7 +305,7 @@ class Reply:
         try:
             with self._post(url + "/api/chat", body, _SILENCE_SECS) as response:
                 if response.status == 404:
-                    raise ChatError(502, f"The model isn't downloaded yet. Run ollama pull {_model()} on the server.")
+                    raise ChatError(502, f"The model isn't downloaded yet. Run ollama pull {self._model} on the server.")
                 if response.status != 200:
                     self._logger.error("chat: Ollama answered %s: %s", response.status, response.read(500))
                     raise ChatError(502, "Ollama couldn't answer. The log has the details.")
@@ -400,7 +412,7 @@ class Reply:
         raise ChatError(502, "Ollama stopped in the middle of the answer.")
 
 
-def reply(messages, logger, who):
+def reply(messages, logger, who, model=None):
     """Answer a conversation: [{"role": "user" or "assistant", "content": text}, ...]"""
     if not isinstance(messages, list) or not messages:
         raise ChatError(400, "There's no message.")
@@ -430,7 +442,7 @@ def reply(messages, logger, who):
         _, cut = r.ask(_CHAT_PROMPT, kept, _reply_tokens(), temperature=0.6)
         return {"cut": cut, "forgot": len(kept) < len(clean)}
 
-    return Reply(work, logger, f"reply for {who}")
+    return Reply(work, logger, f"reply for {who}", model)
 
 
 def _excerpt(text, question):
@@ -452,7 +464,7 @@ def _excerpt(text, question):
     return " … ".join(passages[i] for i in sorted(chosen))
 
 
-def searchWeb(question, logger, who):
+def searchWeb(question, logger, who, model=None):
     """Answer one question from the web. Takes nothing but the question, so earlier
     messages and file contents can't end up in a search."""
     if not canSearch():
@@ -477,7 +489,7 @@ def searchWeb(question, logger, who):
                        _reply_tokens())
         return {"cut": cut}
 
-    return Reply(work, logger, f"web answer for {who}")
+    return Reply(work, logger, f"web answer for {who}", model)
 
 
 def _summarize(r, text, truncated):
@@ -500,13 +512,13 @@ def _summarize(r, text, truncated):
     return {"cut": cut, "partial": left_out or truncated}
 
 
-def summarizeText(text, logger, who):
+def summarizeText(text, logger, who, model=None):
     if not isinstance(text, str) or not text.strip():
         raise ChatError(400, "There's no text to summarize.")
-    return Reply(lambda r: _summarize(r, text, False), logger, f"summary for {who}")
+    return Reply(lambda r: _summarize(r, text, False), logger, f"summary for {who}", model)
 
 
-def summarizeFile(path, logger, who):
+def summarizeFile(path, logger, who, model=None):
     if not canSummarize(path):
         raise ChatError(415, "Only text files and PDFs can be summarized.")
 
@@ -520,4 +532,4 @@ def summarizeFile(path, logger, who):
             raise ChatError(500, "That file couldn't be read.")
         return _summarize(r, text, truncated)
 
-    return Reply(work, logger, f"file summary for {who}")
+    return Reply(work, logger, f"file summary for {who}", model)

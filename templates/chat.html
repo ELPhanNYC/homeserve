@@ -35,6 +35,13 @@
             <label class="check"><input type="checkbox" id="chat-web"> Search the web</label>
             <p class="chat-note" id="chat-web-note" hidden>Your question is sent to Tavily, a search service. Nothing else is: not your files, and not this conversation, so ask a complete question.</p>
             {% endif %}
+            {% if models|length > 1 %}
+            <label class="chat-model">Model
+                <select id="chat-model">
+                    {% for model in models %}<option>{{ model }}</option>{% endfor %}
+                </select>
+            </label>
+            {% endif %}
             <div class="chat-actions">
                 <input type="submit" id="chat-send" value="Send">
                 <button type="button" class="secondary-button" id="chat-summarize">Summarize text</button>

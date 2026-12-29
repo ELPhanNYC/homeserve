@@ -576,25 +576,25 @@ def _stream(reply):
 @app.route("/chat", methods=["GET"])
 def chat_page():
     _require_chat()
-    return render_template("chat.html", search=chat.canSearch(), max_question=chat.MAX_QUESTION)
+    return render_template("chat.html", models=chat.models(), search=chat.canSearch(), max_question=chat.MAX_QUESTION)
 
 @app.route("/chat/message", methods=["POST"])
 def chat_message():
     data = _chat_json()
-    return _stream(chat.reply(data.get("messages"), app.logger, _who()))
+    return _stream(chat.reply(data.get("messages"), app.logger, _who(), data.get("model")))
 
 @app.route("/chat/search", methods=["POST"])
 def chat_search():
     data = _chat_json()
-    return _stream(chat.searchWeb(data.get("question"), app.logger, _who()))
+    return _stream(chat.searchWeb(data.get("question"), app.logger, _who(), data.get("model")))
 
 @app.route("/chat/summarize", methods=["POST"])
 def chat_summarize():
     data = _chat_json()
     if "path" in data:
         path = share.resolveFile(str(data["path"] or ""))
-        return _stream(chat.summarizeFile(path, app.logger, _who()))
-    return _stream(chat.summarizeText(data.get("text"), app.logger, _who()))
+        return _stream(chat.summarizeFile(path, app.logger, _who(), data.get("model")))
+    return _stream(chat.summarizeText(data.get("text"), app.logger, _who(), data.get("model")))
 
 @app.route("/logs", methods=["GET"])
 def logs_page():

@@ -5,6 +5,7 @@ const form = $('chat-form');
 const input = $('chat-input');
 const log = $('chat-log');
 const web = $('chat-web'); // only there when web search is set up
+const model = $('chat-model'); // only there when there's a choice
 
 let messages = []; // what the model gets to see: {role, content}
 let running = null; // the AbortController of the current answer
@@ -73,6 +74,7 @@ async function run(url, payload, { shown, asked, draft }) {
     running = abort;
     setBusy(true);
 
+    const used = model?.value;
     const started = Date.now();
     let status = 'Thinking';
     const render = () => {
@@ -88,7 +90,7 @@ async function run(url, payload, { shown, asked, draft }) {
         const res = await fetch(url, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify(payload),
+            body: JSON.stringify({ ...payload, model: used }),
             signal: abort.signal,
         });
         if (!res.ok) throw new Error(await errorMessage(res));
@@ -138,6 +140,8 @@ async function run(url, payload, { shown, asked, draft }) {
             question.box.remove();
         }
     }
+    // for comparing them
+    if (used) answer.note.textContent = `${used}. ${answer.note.textContent}`.trim();
     setBusy(false);
 }
 
@@ -161,6 +165,15 @@ form.addEventListener('submit', (e) => {
 
 web?.addEventListener('change', () => { $('chat-web-note').hidden = !web.checked; });
 if (web) web.checked = false; // some browsers restore it on reload
+
+// the last choice, if it's still offered
+const MODEL_KEY = 'homeserve-chat-model';
+if (model) {
+    const saved = localStorage.getItem(MODEL_KEY);
+    const known = [...model.options].some((o) => o.value === saved);
+    model.value = known ? saved : model.options[0].value;
+    model.addEventListener('change', () => localStorage.setItem(MODEL_KEY, model.value));
+}
 
 input.addEventListener('keydown', (e) => {
     // isComposing: Enter also confirms a word in Japanese or Chinese input
